@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
+import '../delivery.dart';
+import '../location.dart';
 import '../models/cart.dart';
 import 'auth_screen.dart';
 import 'confirm_screen.dart';
@@ -22,6 +24,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _busy = false;
   String? _error;
 
+  double? _lat;
+  double? _lng;
+  bool _locating = false;
+  String? _locationNote;
+
+  /// المسافة بالكيلومتر بين العميل والمتجر، لو الاتنين معروفين.
+  double? get _distance {
+    final cart = Cart.instance;
+    final lat = _lat;
+    final lng = _lng;
+    final storeLat = cart.storeLat;
+    final storeLng = cart.storeLng;
+    if (lat == null || lng == null || storeLat == null || storeLng == null) {
+      return null;
+    }
+    return distanceKm(lat, lng, storeLat, storeLng);
+  }
+
+  /// نفس حساب السيرفر، للعرض قبل التأكيد. السيرفر هو اللي بيحسب الفاتورة النهائية.
+  double get _deliveryFee {
+    final km = _distance;
+    if (km == null) return Cart.instance.deliveryFee;
+    return deliveryFeeForDistance(km).toDouble();
+  }
   @override
   void initState() {
     super.initState();
@@ -41,6 +67,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _address.dispose();
     _phone.dispose();
     super.dispose();
+  }
+
+  Future<void> _locate() async {
+    setState(() {
+      _locating = true;
+      _locationNote = null;
+    });
+    final pos = await currentPosition();
+    if (!mounted) return;
+    if (pos == null) {
+      setState(() {
+        _locating = false;
+        _lat = null;
+        _lng = null;
+        _locationNote =
+            'مش قدرنا ناخد موقعك. الطلب هيكمل عادي برسوم توصيل المتجر.';
+      });
+      return;
+    }
+    setState(() {
+      _locating = false;
+      _lat = pos.latitude;
+      _lng = pos.longitude;
+      _locationNote = null;
+    });
   }
 
   Future<void> _submit() async {
@@ -106,6 +157,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         items: [
           for (final line in cart.lines) {'name': line.name, 'qty': line.qty},
         ],
+        lat: _lat,
+        lng: _lng,
       );
 
       final prefs = await SharedPreferences.getInstance();
@@ -119,6 +172,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         payment: 'كاش عند الاستلام',
         total: (row['total'] as num?)?.toDouble() ?? cart.total,
         itemCount: cart.count,
+        distanceKm: (row['distance_km'] as num?)?.toDouble(),
+        feeFromDistance: '${row['fee_source'] ?? ''}' == 'distance',
       );
       cart.clear();
       // بنقفل صفحات السلة والطلب، فالرجوع من شاشة التأكيد بيرجع للرئيسية
@@ -177,6 +232,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 decoration: _decoration('01xxxxxxxxx'),
               ),
               const SizedBox(height: 18),
+              _label('موقع التوصيل'),
+              _locationCard(),
               _label('طريقة الدفع'),
               _paymentOption(),
               const SizedBox(height: 18),
@@ -229,6 +286,100 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  /// بطاقة الموقع: بتوضح المسافة والرسوم قبل التأكيد.
+  Widget _locationCard() {
+    final cart = Cart.instance;
+    final km = _distance;
+    final storeHasLocation = cart.storeLat != null && cart.storeLng != null;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.location_on,
+                  size: 20, color: km == null ? Colors.grey : _orange),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  km == null
+                      ? 'حدد موقعك عشان نحسب التوصيل بالمسافة'
+                      : 'المسافة للمتجر: ${distanceLabel(km)}',
+                  style: const TextStyle(fontSize: 14),
+                ),
+              ),
+            ],
+          ),
+          if (km != null) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Icon(Icons.delivery_dining, size: 20, color: _orange),
+                const SizedBox(width: 8),
+                Text(
+                  'رسوم التوصيل: ${money(deliveryFeeForDistance(km))} ج.م',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: _orange,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          if (_locationNote != null) ...[
+            Text(
+              _locationNote!,
+              style: const TextStyle(fontSize: 12, color: Colors.redAccent),
+            ),
+            const SizedBox(height: 6),
+          ],
+          if (!storeHasLocation && _locationNote == null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                'المتجر لسه محدش حدد مكانه، فالتوصيل برسوم المتجر الثابتة.',
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              ),
+            ),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _locating ? null : _locate,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _orange,
+                side: const BorderSide(color: _orange),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: _locating
+                  ? const SizedBox(
+                      height: 16,
+                      width: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.my_location, size: 18),
+              label: Text(
+                _locating
+                    ? 'بنجيب موقعك...'
+                    : (km == null ? 'استخدم موقعي الحالي' : 'تحديث موقعي'),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -325,8 +476,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             ),
           const Divider(height: 18),
-          _sumRow('التوصيل', '${money(cart.deliveryFee)} ج.م'),
-          _sumRow('الإجمالي', '${money(cart.total)} ج.م', bold: true),
+          _sumRow('التوصيل', '${money(_deliveryFee)} ج.م'),
+          _sumRow('الإجمالي', '${money(cart.subtotal + _deliveryFee)} ج.م',
+              bold: true),
         ],
       ),
     );
