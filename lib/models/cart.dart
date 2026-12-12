@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class CartLine {
   final String name;
@@ -14,6 +17,10 @@ class CartLine {
 class Cart extends ChangeNotifier {
   Cart._();
   static final Cart instance = Cart._();
+
+  /// مفتاح حفظ السلة، عشان تفضل زي ما هي لو التطبيق اتقفل أو الصفحة اتعملها
+  /// إعادة تحميل.
+  static const String _prefsKey = 'td_cart';
 
   String? storeId;
   String storeName = '';
@@ -36,6 +43,7 @@ class Cart extends ChangeNotifier {
     storeId = id;
     storeName = name;
     deliveryFee = fee;
+    _persist();
   }
 
   void add(String name, double price, {int qty = 1}) {
@@ -45,6 +53,7 @@ class Cart extends ChangeNotifier {
     } else {
       _lines.add(CartLine(name: name, price: price, qty: qty));
     }
+    _persist();
     notifyListeners();
   }
 
@@ -56,11 +65,13 @@ class Cart extends ChangeNotifier {
     } else {
       _lines[i].qty = qty;
     }
+    _persist();
     notifyListeners();
   }
 
   void remove(String name) {
     _lines.removeWhere((l) => l.name == name);
+    _persist();
     notifyListeners();
   }
 
@@ -69,6 +80,54 @@ class Cart extends ChangeNotifier {
     storeId = null;
     storeName = '';
     deliveryFee = 0;
+    _persist();
     notifyListeners();
+  }
+
+  Map<String, dynamic> toJson() => {
+        'store_id': storeId,
+        'store_name': storeName,
+        'delivery_fee': deliveryFee,
+        'lines': [
+          for (final line in _lines)
+            {'name': line.name, 'price': line.price, 'qty': line.qty},
+        ],
+      };
+
+  /// استرجاع السلة اللي كانت محفوظة من آخر مرة.
+  Future<void> restore() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_prefsKey);
+      if (raw == null || raw.isEmpty) return;
+      final data = jsonDecode(raw);
+      if (data is! Map) return;
+      final lines = <CartLine>[
+        for (final item in (data['lines'] as List? ?? const []))
+          if (item is Map)
+            CartLine(
+              name: '${item['name'] ?? ''}',
+              price: (item['price'] as num?)?.toDouble() ?? 0,
+              qty: (item['qty'] as num?)?.toInt() ?? 1,
+            ),
+      ];
+      if (lines.isEmpty) return;
+      _lines
+        ..clear()
+        ..addAll(lines);
+      storeId = data['store_id'] as String?;
+      storeName = '${data['store_name'] ?? ''}';
+      deliveryFee = (data['delivery_fee'] as num?)?.toDouble() ?? 0;
+      notifyListeners();
+    } catch (_) {
+      // سلة محفوظة بايظة: بنبدأ من الأول بدل ما التطبيق يقع.
+    }
+  }
+
+  /// الحفظ في الخلفية، من غير ما يعطّل أي زر.
+  void _persist() {
+    SharedPreferences.getInstance()
+        .then((prefs) => prefs.setString(_prefsKey, jsonEncode(toJson())))
+        .catchError((Object _) => false);
   }
 }
