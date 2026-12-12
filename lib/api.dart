@@ -1,0 +1,417 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// خطأ جاي من السيرفر أو من الشبكة، مع رسالة عربية جاهزة للعرض.
+class ApiException implements Exception {
+  final String message;
+  final int? status;
+  final String code;
+  ApiException(this.message, {this.status, this.code = ''});
+
+  @override
+  String toString() => message;
+}
+
+/// رسالة عربية مفهومة لأي خطأ.
+String arabicError(Object error) {
+  if (error is ApiException) {
+    final msg = error.message;
+    if (error.code == 'not_authenticated' || error.code == 'session_expired') {
+      return 'لازم تسجل دخول تاني عشان تكمل الطلب.';
+    }
+    if (error.code == 'invalid_credentials' || error.status == 400) {
+      return 'البريد أو كلمة السر غلط.';
+    }
+    if (error.code == 'user_already_exists' || error.status == 422) {
+      return 'فيه حساب بالبريد ده بالفعل. جرّب تسجيل الدخول.';
+    }
+    if (error.code == 'email_not_confirmed') {
+      return 'الحساب محتاج تأكيد الإيميل.';
+    }
+    if (msg.startsWith('item_not_available')) {
+      final name = msg.split(':').length > 1 ? msg.split(':')[1] : '';
+      return name.isEmpty
+          ? 'فيه صنف في السلة بقى غير متاح. راجع السلة وجرب تاني.'
+          : 'الصنف "$name" بقى غير متاح. شيله من السلة وجرب تاني.';
+    }
+    switch (msg) {
+      case 'address_too_short':
+        return 'اكتب عنوان واضح: الشارع والمنطقة ورقم العمارة.';
+      case 'bad_payment_method':
+        return 'طريقة الدفع مش مدعومة.';
+      case 'empty_cart':
+        return 'السلة فاضية.';
+      case 'bad_quantity':
+        return 'الكمية غلط. راجع السلة.';
+      case 'store_not_found':
+        return 'المتجر مش متاح دلوقتي.';
+      case 'profile_missing':
+        return 'الحساب ده ملوش بروفايل، مش هينفع نكمل بيه.';
+      case 'not_authenticated':
+        return 'لازم تسجل دخول تاني عشان تكمل الطلب.';
+    }
+    return 'حصلت مشكلة: $msg';
+  }
+  return 'مفيش اتصال بالسيرفر. اتأكد من النت وجرب تاني.';
+}
+
+class Session {
+  final String accessToken;
+  final String refreshToken;
+  final int expiresAt; // epoch seconds
+  final String userId;
+  final String email;
+
+  const Session({
+    required this.accessToken,
+    required this.refreshToken,
+    required this.expiresAt,
+    required this.userId,
+    required this.email,
+  });
+
+  bool get expiresSoon =>
+      DateTime.now().millisecondsSinceEpoch ~/ 1000 >= expiresAt - 30;
+
+  Map<String, dynamic> toJson() => {
+        'access_token': accessToken,
+        'refresh_token': refreshToken,
+        'expires_at': expiresAt,
+        'user_id': userId,
+        'email': email,
+      };
+
+  factory Session.fromJson(Map<String, dynamic> j) => Session(
+        accessToken: '${j['access_token'] ?? ''}',
+        refreshToken: '${j['refresh_token'] ?? ''}',
+        expiresAt: (j['expires_at'] as num?)?.toInt() ?? 0,
+        userId: '${j['user_id'] ?? ''}',
+        email: '${j['email'] ?? ''}',
+      );
+}
+
+class Profile {
+  final String id;
+  final String role;
+  final String phone;
+  final String fullName;
+
+  const Profile({
+    required this.id,
+    required this.role,
+    required this.phone,
+    required this.fullName,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'role': role,
+        'phone': phone,
+        'full_name': fullName,
+      };
+
+  factory Profile.fromJson(Map<String, dynamic> j) => Profile(
+        id: '${j['id'] ?? ''}',
+        role: '${j['role'] ?? ''}',
+        phone: '${j['phone'] ?? ''}',
+        fullName: '${j['full_name'] ?? ''}',
+      );
+}
+
+/// كل التعامل مع Supabase (المشروع uxgwwgxozrrivaoyrsuq) من مكان واحد.
+///
+/// الأسعار والطلب نفسه بيتعملوا بدالة `place_order` على الداتابيز، فهي اللي
+/// بتقرأ أسعار المنيو الحقيقية وبتحدد الإجمالي ورقم الطلب. التطبيق بيبعت
+/// أسماء الأصناف والكميات بس.
+class Api {
+  Api._();
+  static final Api instance = Api._();
+
+  static const String base = 'https://uxgwwgxozrrivaoyrsuq.supabase.co';
+
+  /// المفتاح العام (anon) بتاع المشروع. مش مفتاح إداري.
+  static const String anonKey =
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV4Z3d3Z3hvenJyaXZhb3lyc3VxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwMDI2NjcsImV4cCI6MjExMjU3ODY2N30._pUHkE9cNoJdoEIgMgGsn1oke2hqzlIClL5n9UV7l1w';
+
+  static const String _sessionKey = 'td_session';
+  static const String _profileKey = 'td_profile';
+
+  Session? _session;
+  Profile? _profile;
+
+  bool get isLoggedIn => _session != null;
+  Profile? get profile => _profile;
+  String? get userId => _session?.userId;
+  String? get email => _session?.email;
+
+  // ---------- HTTP ----------
+  Future<dynamic> _send(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool auth = false,
+  }) async {
+    if (auth) await _refreshIfNeeded();
+    final uri = Uri.parse('$base$path').replace(queryParameters: query);
+    final headers = <String, String>{
+      'apikey': anonKey,
+      'Content-Type': 'application/json',
+      if (auth && _session != null)
+        'Authorization': 'Bearer ${_session!.accessToken}',
+    };
+    final payload = body == null ? null : jsonEncode(body);
+    late http.Response res;
+    switch (method) {
+      case 'GET':
+        res = await http.get(uri, headers: headers);
+        break;
+      case 'POST':
+        res = await http.post(uri, headers: headers, body: payload);
+        break;
+      case 'PATCH':
+        res = await http.patch(uri, headers: headers, body: payload);
+        break;
+      default:
+        throw ArgumentError('method $method');
+    }
+    return _decode(res);
+  }
+
+  dynamic _decode(http.Response res) {
+    final text = utf8.decode(res.bodyBytes);
+    dynamic body;
+    if (text.isNotEmpty) {
+      try {
+        body = jsonDecode(text);
+      } catch (_) {
+        body = text;
+      }
+    }
+    if (res.statusCode >= 200 && res.statusCode < 300) return body;
+    var message = 'http ${res.statusCode}';
+    var code = '';
+    if (body is Map) {
+      message = '${body['msg'] ?? body['message'] ?? body['error_description'] ?? body['error'] ?? message}';
+      code = '${body['error_code'] ?? body['code'] ?? body['error'] ?? ''}';
+      if (code == '42501' || code == 'PGRST202') code = '';
+    }
+    if (res.statusCode == 401 || res.statusCode == 403) {
+      if (code.isEmpty) code = 'not_authenticated';
+    }
+    throw ApiException(message, status: res.statusCode, code: code);
+  }
+
+  // ---------- SESSION ----------
+  Future<void> restore() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_sessionKey);
+    if (raw == null) return;
+    try {
+      _session = Session.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      final p = prefs.getString(_profileKey);
+      if (p != null) {
+        _profile = Profile.fromJson(jsonDecode(p) as Map<String, dynamic>);
+      }
+    } catch (_) {
+      _session = null;
+      _profile = null;
+    }
+  }
+
+  Future<void> _saveSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_session == null) {
+      await prefs.remove(_sessionKey);
+      await prefs.remove(_profileKey);
+      return;
+    }
+    await prefs.setString(_sessionKey, jsonEncode(_session!.toJson()));
+    if (_profile != null) {
+      await prefs.setString(_profileKey, jsonEncode(_profile!.toJson()));
+    }
+  }
+
+  Future<void> _storeSession(dynamic data) async {
+    if (data is! Map || data['access_token'] == null) {
+      throw ApiException('اتعمل الحساب. أكّد الإيميل الأول وبعدين ادخل.',
+          code: 'confirm_email');
+    }
+    final user = data['user'] as Map?;
+    final expiresIn = (data['expires_in'] as num?)?.toInt() ?? 3600;
+    _session = Session(
+      accessToken: '${data['access_token']}',
+      refreshToken: '${data['refresh_token'] ?? ''}',
+      expiresAt: DateTime.now().millisecondsSinceEpoch ~/ 1000 + expiresIn - 60,
+      userId: '${user?['id'] ?? ''}',
+      email: '${user?['email'] ?? ''}',
+    );
+    await _saveSession();
+  }
+
+  Future<void> _refreshIfNeeded() async {
+    final s = _session;
+    if (s == null) return;
+    if (!s.expiresSoon) return;
+    if (s.refreshToken.isEmpty) {
+      await signOut();
+      throw ApiException('session_expired', code: 'session_expired');
+    }
+    try {
+      final data = await _send('POST', '/auth/v1/token',
+          query: {'grant_type': 'refresh_token'},
+          body: {'refresh_token': s.refreshToken});
+      await _storeSession(data);
+    } catch (_) {
+      await signOut();
+      throw ApiException('session_expired', code: 'session_expired');
+    }
+  }
+
+  Future<void> signIn(String email, String password) async {
+    final data = await _send('POST', '/auth/v1/token',
+        query: {'grant_type': 'password'},
+        body: {'email': email, 'password': password});
+    await _storeSession(data);
+    await loadProfile();
+  }
+
+  Future<void> signUp({
+    required String name,
+    required String phone,
+    required String email,
+    required String password,
+  }) async {
+    final data = await _send('POST', '/auth/v1/signup', body: {
+      'email': email,
+      'password': password,
+      'data': {'full_name': name, 'phone': phone},
+    });
+    await _storeSession(data);
+    await loadProfile();
+  }
+
+  Future<void> signOut() async {
+    _session = null;
+    _profile = null;
+    await _saveSession();
+  }
+
+  Future<Profile> loadProfile() async {
+    final uid = userId;
+    if (uid == null) throw ApiException('not_authenticated', code: 'not_authenticated');
+    final rows = await _send('GET', '/rest/v1/profiles',
+        query: {
+          'select': 'id,role,phone,full_name',
+          'id': 'eq.$uid',
+        },
+        auth: true) as List;
+    if (rows.isEmpty) {
+      await signOut();
+      throw ApiException('profile_missing', code: 'profile_missing');
+    }
+    _profile = Profile.fromJson(rows.first as Map<String, dynamic>);
+    await _saveSession();
+    return _profile!;
+  }
+
+  Future<void> savePhone(String phone) async {
+    final uid = userId;
+    if (uid == null) throw ApiException('not_authenticated', code: 'not_authenticated');
+    await _send('PATCH', '/rest/v1/profiles',
+        query: {'id': 'eq.$uid'}, body: {'phone': phone}, auth: true);
+    _profile = Profile(
+      id: _profile?.id ?? uid,
+      role: _profile?.role ?? 'customer',
+      phone: phone,
+      fullName: _profile?.fullName ?? '',
+    );
+    await _saveSession();
+  }
+
+  // ---------- DATA ----------
+  Future<List<Map<String, dynamic>>> fetchStores() async {
+    final rows = await _send('GET', '/rest/v1/stores', query: {
+      'select':
+          'id,name,category,emoji,delivery_fee,rating,delivery_min_minutes,delivery_max_minutes',
+      'active': 'eq.true',
+      'order': 'name.asc',
+    }) as List;
+    return rows.cast<Map<String, dynamic>>();
+  }
+
+  /// أسماء الأصناف المتاحة لكل متجر (للنمرو والبحث).
+  Future<Map<String, List<String>>> fetchMenuNames() async {
+    final rows = await _send('GET', '/rest/v1/menu_items', query: {
+      'select': 'store_id,name',
+      'available': 'eq.true',
+      'order': 'created_at.asc',
+    }) as List;
+    final out = <String, List<String>>{};
+    for (final r in rows.cast<Map<String, dynamic>>()) {
+      final id = '${r['store_id'] ?? ''}';
+      final name = '${r['name'] ?? ''}';
+      if (id.isEmpty || name.isEmpty) continue;
+      (out[id] ??= <String>[]).add(name);
+    }
+    return out;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchMenu(String storeId) async {
+    final rows = await _send('GET', '/rest/v1/menu_items', query: {
+      'select': 'name,description,price,category,available',
+      'store_id': 'eq.$storeId',
+      'available': 'eq.true',
+      'order': 'created_at.asc',
+    }) as List;
+    return rows.cast<Map<String, dynamic>>();
+  }
+
+  /// إنشاء الطلب. الدالة بتقرأ الأسعار من الداتابيز وترجع صف الطلب كامل.
+  Future<Map<String, dynamic>> placeOrder({
+    required String storeId,
+    required String address,
+    required String paymentMethod,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final data = await _send('POST', '/rest/v1/rpc/place_order',
+        body: {
+          'p_store_id': storeId,
+          'p_address': address,
+          'p_payment_method': paymentMethod,
+          'p_items': items,
+        },
+        auth: true);
+    final Map<String, dynamic> row;
+    if (data is List && data.isNotEmpty) {
+      row = (data.first as Map).cast<String, dynamic>();
+    } else if (data is Map) {
+      row = data.cast<String, dynamic>();
+    } else {
+      throw ApiException('رد غير متوقع من السيرفر', code: 'bad_response');
+    }
+    return row;
+  }
+}
+
+/// سعر من غير أصفار زيادة: 60 -> "60" و 42.5 -> "42.5"
+String money(num value) {
+  var s = value.toStringAsFixed(2);
+  if (s.contains('.')) {
+    s = s.replaceFirst(RegExp(r'0+$'), '');
+    if (s.endsWith('.')) s = s.substring(0, s.length - 1);
+  }
+  return s;
+}
+
+/// رقم مصري زي ما بيتخزن في البروفايل: 01012345678
+String? normalizeEgyptPhone(String input) {
+  var digits = input.replaceAll(RegExp(r'[^0-9+]'), '').replaceAll('+', '');
+  if (digits.startsWith('20') && digits.length > 11) digits = digits.substring(2);
+  if (digits.length == 10 && digits.startsWith('1')) digits = '0$digits';
+  if (!RegExp(r'^01[0-9]{9}$').hasMatch(digits)) return null;
+  return digits;
+}
