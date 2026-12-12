@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
@@ -53,6 +54,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.initState();
     _phone.text = Api.instance.profile?.phone ?? '';
     _loadAddress();
+    // بنطلب إذن الموقع أول ما صفحة الطلب تفتح، عشان رسوم التوصيل
+    // تتحسب من مكانه الحقيقي من الأول.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _locate());
   }
 
   Future<void> _loadAddress() async {
@@ -70,19 +74,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _locate() async {
+    if (_locating) return;
     setState(() {
       _locating = true;
       _locationNote = null;
     });
-    final pos = await currentPosition();
+    final res = await locateDevice();
     if (!mounted) return;
+    final pos = res.position;
     if (pos == null) {
       setState(() {
         _locating = false;
         _lat = null;
         _lng = null;
-        _locationNote =
-            'مش قدرنا ناخد موقعك. الطلب هيكمل عادي برسوم توصيل المتجر.';
+        _locationNote = _failText(res.fail);
       });
       return;
     }
@@ -92,6 +97,38 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _lng = pos.longitude;
       _locationNote = null;
     });
+  }
+
+  /// رسالة عربية واضحة: مين اللي منع الموقع، والعميل يعمل إيه،
+  /// وإن التوصيل هيتحسب إزاي لحد ما الإذن يتفتح.
+  String _failText(LocFail? fail) {
+    final fee = Cart.instance.deliveryFee;
+    final fallback = fee > 0
+        ? 'الطلب هيكمل عادي برسوم توصيل المتجر الثابتة '
+            '(${money(fee)} ج.م) بدل حساب المسافة.'
+        : 'المتجر مش حاطط رسوم توصيل، فالطلب هيكمل من غير رسوم توصيل.';
+    switch (fail) {
+      case LocFail.serviceOff:
+        return 'خدمة الموقع مقفولة على جهازك. افتحها من إعدادات الجهاز، '
+            'وبعدها اضغط "استخدم موقعي الحالي". $fallback';
+      case LocFail.denied:
+        return kIsWeb
+            ? 'المتصفح رفض إذن الموقع. من أيقونة القفل جنب عنوان الصفحة '
+                'اسمح بالموقع، وبعدها اضغط "استخدم موقعي الحالي". $fallback'
+            : 'التطبيق مش مسموح له بالموقع. من إعدادات الموبايل > التطبيقات '
+                '> توصيله > الأذونات، اسمح بالموقع، وبعدها اضغط '
+                '"استخدم موقعي الحالي". $fallback';
+      case LocFail.deniedForever:
+        return kIsWeb
+            ? 'إذن الموقع مرفوض نهائي في المتصفح. من إعدادات الموقع في '
+                'المتصفح اسمح بالموقع، وبعدها حدّث الصفحة. $fallback'
+            : 'إذن الموقع مرفوض نهائي. من إعدادات الموبايل > التطبيقات > '
+                'توصيله > الأذونات، فعّل الموقع. $fallback';
+      case LocFail.error:
+      default:
+        return 'مش قدرنا نحدد موقعك دلوقتي (يمكن الشبكة أو الـ GPS). '
+            'جرّب "استخدم موقعي الحالي" تاني. $fallback';
+    }
   }
 
   /// تسجيل الدخول من غير ما نضيع اللي كتبه العميل.
@@ -397,7 +434,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               Expanded(
                 child: Text(
                   km == null
-                      ? 'حدد موقعك عشان نحسب التوصيل بالمسافة'
+                      ? 'عشان نحسب التوصيل من مكانك الحقيقي، محتاجين إذن الموقع'
                       : 'المسافة للمتجر: ${distanceLabel(km)}',
                   style: const TextStyle(fontSize: 14),
                 ),
