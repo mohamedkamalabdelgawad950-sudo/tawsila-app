@@ -65,11 +65,29 @@ class StoreCardLarge extends StatelessWidget {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        const Icon(Icons.star,
-                            size: 16, color: Color(0xFFFFB300)),
-                        const SizedBox(width: 4),
-                        Text('${store.rating}',
-                            style: const TextStyle(fontSize: 13)),
+                        if (store.hasRating) ...[
+                          const Icon(Icons.star,
+                              size: 16, color: Color(0xFFFFB300)),
+                          const SizedBox(width: 4),
+                          Text(store.ratingText,
+                              style: const TextStyle(fontSize: 13)),
+                        ] else
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF1E5),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'جديد',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFFFF6B00),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         if (store.deliveryTime.isNotEmpty) ...[
                           const SizedBox(width: 12),
                           const Icon(Icons.access_time,
