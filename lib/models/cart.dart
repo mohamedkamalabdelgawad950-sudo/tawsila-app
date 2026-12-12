@@ -25,6 +25,8 @@ class Cart extends ChangeNotifier {
   String? storeId;
   String storeName = '';
   double deliveryFee = 0;
+  double? storeLat;
+  double? storeLng;
 
   final List<CartLine> _lines = [];
 
@@ -39,10 +41,13 @@ class Cart extends ChangeNotifier {
 
   bool isSameStore(String id) => storeId == null || storeId == id;
 
-  void startStore(String id, String name, double fee) {
+  void startStore(String id, String name, double fee,
+      {double? lat, double? lng}) {
     storeId = id;
     storeName = name;
     deliveryFee = fee;
+    storeLat = lat;
+    storeLng = lng;
     _persist();
   }
 
@@ -80,6 +85,8 @@ class Cart extends ChangeNotifier {
     storeId = null;
     storeName = '';
     deliveryFee = 0;
+    storeLat = null;
+    storeLng = null;
     _persist();
     notifyListeners();
   }
@@ -88,6 +95,8 @@ class Cart extends ChangeNotifier {
         'store_id': storeId,
         'store_name': storeName,
         'delivery_fee': deliveryFee,
+        'store_lat': storeLat,
+        'store_lng': storeLng,
         'lines': [
           for (final line in _lines)
             {'name': line.name, 'price': line.price, 'qty': line.qty},
@@ -118,6 +127,8 @@ class Cart extends ChangeNotifier {
       storeId = data['store_id'] as String?;
       storeName = '${data['store_name'] ?? ''}';
       deliveryFee = (data['delivery_fee'] as num?)?.toDouble() ?? 0;
+      storeLat = (data['store_lat'] as num?)?.toDouble();
+      storeLng = (data['store_lng'] as num?)?.toDouble();
       notifyListeners();
     } catch (_) {
       // سلة محفوظة بايظة: بنبدأ من الأول بدل ما التطبيق يقع.
