@@ -198,6 +198,14 @@ class CartScreen extends StatelessWidget {
           _row('التوصيل', '${money(cart.deliveryFee)} ج.م'),
           const Divider(height: 18),
           _row('الإجمالي', '${money(cart.total)} ج.م', bold: true),
+          if (cart.storeLat != null && cart.storeLng != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'رسوم التوصيل النهائية بتتحسب حسب المسافة وقت تأكيد الطلب.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+            ),
+          ],
         ],
       ),
     );
