@@ -70,22 +70,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!Api.instance.isLoggedIn) {
         final ok = await Navigator.push<bool>(
           context,
-          MaterialPageRoute(builder: (_) => const AuthScreen()),
+          MaterialPageRoute(
+            builder: (_) => AuthScreen(initialPhone: phone),
+          ),
         );
         if (ok != true) {
           if (mounted) setState(() => _busy = false);
           return;
         }
         if (!mounted) return;
-        setState(() => _phone.text = Api.instance.profile?.phone ?? '');
+        // بنسيب الرقم اللي العميل كتبه زي ما هو، وبنستخدم رقم الحساب بس لو
+        // الخانة فاضية. قبل كده كان رقم الحساب بيمسح الرقم اللي اتكتب،
+        // وكان الزر بيوقف من غير أي رسالة.
+        if (_phone.text.trim().isEmpty) {
+          _phone.text = Api.instance.profile?.phone ?? '';
+        }
         if (normalizeEgyptPhone(_phone.text) == null) {
-          setState(() => _busy = false);
+          setState(() {
+            _busy = false;
+            _error = 'اكتب رقم موبايل مصري صح، مثال 01012345678';
+          });
           return;
         }
       }
 
-      if ((Api.instance.profile?.phone ?? '') != phone) {
-        await Api.instance.savePhone(phone);
+      final orderPhone = normalizeEgyptPhone(_phone.text) ?? phone;
+      if ((Api.instance.profile?.phone ?? '') != orderPhone) {
+        await Api.instance.savePhone(orderPhone);
       }
 
       final row = await Api.instance.placeOrder(
@@ -110,9 +121,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         itemCount: cart.count,
       );
       cart.clear();
-      Navigator.pushReplacement(
+      // بنقفل صفحات السلة والطلب، فالرجوع من شاشة التأكيد بيرجع للرئيسية
+      // مش لسلة فاضية.
+      Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (_) => ConfirmScreen(order: placed)),
+        (route) => route.isFirst,
       );
     } catch (e) {
       if (!mounted) return;
