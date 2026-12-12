@@ -167,25 +167,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               _paymentOption(),
               const SizedBox(height: 18),
               _summary(cart),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 13),
-                ),
-              ],
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _busy ? null : _submit,
-                child: _busy
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text('تأكيد الطلب'),
-              ),
               const SizedBox(height: 10),
               const Text(
                 'السعر النهائي بيتحسب في السيرفر من أسعار المنيو الحقيقية وقت تأكيد الطلب.',
@@ -193,6 +174,45 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 style: TextStyle(fontSize: 12, color: Colors.grey),
               ),
             ],
+          );
+        },
+      ),
+      bottomNavigationBar: ListenableBuilder(
+        listenable: cart,
+        builder: (context, _) {
+          if (cart.isEmpty) return const SizedBox.shrink();
+          return SafeArea(
+            child: Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_error != null) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            color: Colors.redAccent, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                  FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    child: _busy
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Text('تأكيد الطلب'),
+                  ),
+                ],
+              ),
+            ),
           );
         },
       ),
