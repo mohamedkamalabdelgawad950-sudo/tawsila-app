@@ -88,7 +88,12 @@ class _StoreScreenState extends State<StoreScreen> {
     }
     if (cart.storeId == null) {
       cart.startStore(
-          widget.store.id, widget.store.name, widget.store.deliveryFee);
+        widget.store.id,
+        widget.store.name,
+        widget.store.deliveryFee,
+        lat: widget.store.latitude,
+        lng: widget.store.longitude,
+      );
     }
     cart.add(item.name, item.price);
     if (!mounted) return;
