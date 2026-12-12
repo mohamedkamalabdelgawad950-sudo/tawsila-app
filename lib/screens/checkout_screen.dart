@@ -94,6 +94,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
   }
 
+  /// تسجيل الدخول من غير ما نضيع اللي كتبه العميل.
+  Future<void> _signInFirst() async {
+    final phone = normalizeEgyptPhone(_phone.text);
+    final ok = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AuthScreen(initialPhone: phone),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      if (ok == true) {
+        _error = null;
+        if (_phone.text.trim().isEmpty) {
+          _phone.text = Api.instance.profile?.phone ?? '';
+        }
+      }
+    });
+  }
+
   Future<void> _submit() async {
     final cart = Cart.instance;
     final address = _address.text.trim();
@@ -119,6 +139,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     try {
       if (!Api.instance.isLoggedIn) {
+        setState(() {
+          _error = 'محتاج تسجل دخول الأول عشان نأكد الطلب. '
+              'العنوان والرقم اللي كتبتهم محفوظين وهنرجعك لنفس الصفحة.';
+        });
         final ok = await Navigator.push<bool>(
           context,
           MaterialPageRoute(
@@ -126,10 +150,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
         );
         if (ok != true) {
-          if (mounted) setState(() => _busy = false);
+          if (mounted) {
+            setState(() {
+              _busy = false;
+              _error = 'الطلب محتاج تسجيل دخول. اضغط "تسجيل الدخول" فوق.';
+            });
+          }
           return;
         }
         if (!mounted) return;
+        setState(() => _error = null);
         // بنسيب الرقم اللي العميل كتبه زي ما هو، وبنستخدم رقم الحساب بس لو
         // الخانة فاضية. قبل كده كان رقم الحساب بيمسح الرقم اللي اتكتب،
         // وكان الزر بيوقف من غير أي رسالة.
@@ -211,6 +241,50 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (!Api.instance.isLoggedIn) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF1E6),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFFFD3B0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.lock_outline,
+                              size: 18, color: _orange),
+                          SizedBox(width: 6),
+                          Text(
+                            'محتاج تسجل دخول الأول',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'عشان نأكد الطلب لازم يكون عندك حساب. العنوان والرقم اللي كتبتهم محفوظين وهيفضلوا زي ما هما.',
+                        style: TextStyle(fontSize: 13),
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: OutlinedButton(
+                          onPressed: _busy ? null : _signInFirst,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _orange,
+                            side: const BorderSide(color: _orange),
+                          ),
+                          child: const Text('تسجيل الدخول'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               Text('الطلب من ${cart.storeName}',
                   style: const TextStyle(
                       fontSize: 15, fontWeight: FontWeight.bold)),
@@ -238,6 +312,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               _paymentOption(),
               const SizedBox(height: 18),
               _summary(cart),
+              if (cart.deliveryFee <= 0)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    'المتجر مش حاطط رسوم توصيل، فالتوصيل في الطلب ده مجاني.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: Colors.orange),
+                  ),
+                ),
               const SizedBox(height: 10),
               const Text(
                 'السعر النهائي بيتحسب في السيرفر من أسعار المنيو الحقيقية وقت تأكيد الطلب.',
