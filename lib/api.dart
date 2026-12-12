@@ -19,10 +19,19 @@ class ApiException implements Exception {
 String arabicError(Object error) {
   if (error is ApiException) {
     final msg = error.message;
+    final low = msg.toLowerCase();
     if (error.code == 'not_authenticated' || error.code == 'session_expired') {
       return 'لازم تسجل دخول تاني عشان تكمل الطلب.';
     }
-    if (error.code == 'invalid_credentials' || error.status == 400) {
+    if (error.code == 'timeout') {
+      return 'النت بطيء والسيرفر مش رد. جرب تاني بعد شوية.';
+    }
+    if (error.code == 'confirm_email') {
+      return msg;
+    }
+    if (error.code == 'invalid_credentials' ||
+        low.contains('invalid login credentials') ||
+        low.contains('invalid grant')) {
       return 'البريد أو كلمة السر غلط.';
     }
     if (error.code == 'user_already_exists' || error.status == 422) {
@@ -139,6 +148,10 @@ class Api {
   static const String _sessionKey = 'td_session';
   static const String _profileKey = 'td_profile';
 
+  /// لو السيرفر أو الشبكة وقفوا، بنوقف بعد المدة دي وبنقول للعميل إن النت
+  /// بطيء، بدل ما الشاشة تفضل على اللودر للأبد.
+  static const Duration _timeout = Duration(seconds: 25);
+
   Session? _session;
   Profile? _profile;
 
@@ -165,18 +178,26 @@ class Api {
     };
     final payload = body == null ? null : jsonEncode(body);
     late http.Response res;
-    switch (method) {
-      case 'GET':
-        res = await http.get(uri, headers: headers);
-        break;
-      case 'POST':
-        res = await http.post(uri, headers: headers, body: payload);
-        break;
-      case 'PATCH':
-        res = await http.patch(uri, headers: headers, body: payload);
-        break;
-      default:
-        throw ArgumentError('method $method');
+    try {
+      switch (method) {
+        case 'GET':
+          res = await http.get(uri, headers: headers).timeout(_timeout);
+          break;
+        case 'POST':
+          res = await http
+              .post(uri, headers: headers, body: payload)
+              .timeout(_timeout);
+          break;
+        case 'PATCH':
+          res = await http
+              .patch(uri, headers: headers, body: payload)
+              .timeout(_timeout);
+          break;
+        default:
+          throw ArgumentError('method $method');
+      }
+    } on TimeoutException {
+      throw ApiException('timeout', code: 'timeout');
     }
     return _decode(res);
   }
