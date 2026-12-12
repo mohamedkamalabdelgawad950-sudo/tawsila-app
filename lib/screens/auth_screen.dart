@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  /// رقم الموبايل اللي العميل كتبه في صفحة الطلب، عشان ميكتبهوش تاني.
+  final String initialPhone;
+
+  const AuthScreen({super.key, this.initialPhone = ''});
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -19,6 +22,12 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _signup = false;
   bool _busy = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _phone.text = widget.initialPhone;
+  }
 
   @override
   void dispose() {
