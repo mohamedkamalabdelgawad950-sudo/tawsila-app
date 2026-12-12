@@ -271,6 +271,36 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
+  Widget _itemImage(MenuItem item) {
+    final url = item.imageUrl;
+    if (url.isEmpty) {
+      return Container(
+        width: 64,
+        height: 64,
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF6EE),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Icon(Icons.fastfood_outlined, color: _orange),
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: Image.network(
+        url,
+        width: 64,
+        height: 64,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Container(
+          width: 64,
+          height: 64,
+          color: const Color(0xFFFFF6EE),
+          child: const Icon(Icons.fastfood_outlined, color: _orange),
+        ),
+      ),
+    );
+  }
+
   Widget _menuItemCard(MenuItem item) {
     final enabled = item.available;
     return Container(
@@ -290,6 +320,8 @@ class _StoreScreenState extends State<StoreScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _itemImage(item),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
