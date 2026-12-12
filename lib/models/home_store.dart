@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
+/// متجر زي ما هو في جدول `stores` على Supabase.
 class HomeStore {
   final String id;
   final String name;
   final String category;
+  final String emoji;
   final double rating;
-  final String deliveryTime;
   final double deliveryFee;
+  final int? deliveryMinMinutes;
+  final int? deliveryMaxMinutes;
   final IconData icon;
   final List<String> productNames;
 
@@ -14,12 +17,60 @@ class HomeStore {
     required this.id,
     required this.name,
     required this.category,
+    required this.emoji,
     required this.rating,
-    required this.deliveryTime,
     required this.deliveryFee,
     required this.icon,
+    this.deliveryMinMinutes,
+    this.deliveryMaxMinutes,
     this.productNames = const [],
   });
+
+  /// وقت التوصيل زي ما هو في الداتابيز، وفاضي لو مش متحدد.
+  String get deliveryTime {
+    final min = deliveryMinMinutes;
+    final max = deliveryMaxMinutes;
+    if (min == null || max == null) return '';
+    return '$min-$max د';
+  }
+
+  factory HomeStore.fromRow(Map<String, dynamic> row,
+      {List<String> productNames = const []}) {
+    final category = '${row['category'] ?? ''}';
+    return HomeStore(
+      id: '${row['id'] ?? ''}',
+      name: '${row['name'] ?? ''}',
+      category: category,
+      emoji: '${row['emoji'] ?? ''}',
+      rating: (row['rating'] as num?)?.toDouble() ?? 0,
+      deliveryFee: (row['delivery_fee'] as num?)?.toDouble() ?? 0,
+      deliveryMinMinutes: (row['delivery_min_minutes'] as num?)?.toInt(),
+      deliveryMaxMinutes: (row['delivery_max_minutes'] as num?)?.toInt(),
+      icon: iconForCategory(category),
+      productNames: productNames,
+    );
+  }
+}
+
+IconData iconForCategory(String category) {
+  switch (category) {
+    case 'مطاعم':
+      return Icons.restaurant;
+    case 'برجر':
+      return Icons.lunch_dining;
+    case 'كافيه':
+      return Icons.local_cafe;
+    case 'حلويات':
+      return Icons.cake;
+    case 'مشويات':
+      return Icons.kebab_dining;
+    case 'سوبر ماركت':
+      return Icons.shopping_cart;
+    case 'صيدلية':
+      return Icons.local_pharmacy;
+    default:
+      return Icons.storefront;
+  }
 }
 
 class HomeCategory {
