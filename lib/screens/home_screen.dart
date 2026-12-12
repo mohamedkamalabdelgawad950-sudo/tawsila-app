@@ -4,6 +4,8 @@ import '../data/home_mock_data.dart';
 import '../models/cart.dart';
 import '../models/home_store.dart';
 import 'cart_screen.dart';
+import 'auth_screen.dart';
+import 'profile_screen.dart';
 import 'store_screen.dart';
 import 'widgets/search_bar_widget.dart';
 import 'widgets/category_strip.dart';
@@ -25,6 +27,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<HomeStore> _stores = const [];
   bool _loading = true;
   String? _error;
+  bool _deepLinkHandled = false;
 
   @override
   void initState() {
@@ -54,6 +57,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _stores = stores;
         _loading = false;
       });
+      _openDeepLink();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -98,6 +102,37 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => StoreScreen(store: store)),
+    );
+  }
+
+  /// رابط المتجر من تطبيق التاجر: ?store=<id> بيفتح المتجر ده على طول.
+  void _openDeepLink() {
+    if (_deepLinkHandled) return;
+    _deepLinkHandled = true;
+    final id = Uri.base.queryParameters['store'];
+    if (id == null || id.isEmpty) return;
+    for (final store in _stores) {
+      if (store.id == id) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _openStore(store);
+        });
+        return;
+      }
+    }
+  }
+
+  void _openProfile() {
+    if (!Api.instance.isLoggedIn) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const AuthScreen()),
+      );
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ProfileScreen()),
     );
   }
 
@@ -162,6 +197,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const Spacer(),
+          IconButton(
+            onPressed: _openProfile,
+            tooltip: 'حسابي',
+            icon: const Icon(Icons.person_outline),
+          ),
           ListenableBuilder(
             listenable: Cart.instance,
             builder: (context, _) {
