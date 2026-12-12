@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/home_store.dart';
 
+/// أقسام الرئيسية. المتاجر نفسها بتيجي من جدول `stores` على Supabase.
 const List<HomeCategory> kCategories = [
   HomeCategory(key: 'مطاعم', label: 'مطاعم', icon: Icons.restaurant),
   HomeCategory(key: 'برجر', label: 'برجر', icon: Icons.lunch_dining),
@@ -11,97 +12,4 @@ const List<HomeCategory> kCategories = [
       key: 'سوبر ماركت', label: 'سوبر ماركت', icon: Icons.shopping_cart),
   HomeCategory(
       key: 'صيدلية', label: 'صيدلية', icon: Icons.local_pharmacy),
-];
-
-const List<HomeStore> kStores = [
-  HomeStore(
-    id: '1',
-    name: 'كشري التحرير',
-    category: 'مطاعم',
-    rating: 4.6,
-    deliveryTime: '20-30 د',
-    deliveryFee: 10,
-    icon: Icons.rice_bowl,
-    productNames: ['كشري', 'مكرونة', 'أرز'],
-  ),
-  HomeStore(
-    id: '2',
-    name: 'برجر هاوس',
-    category: 'برجر',
-    rating: 4.4,
-    deliveryTime: '25-35 د',
-    deliveryFee: 15,
-    icon: Icons.lunch_dining,
-    productNames: ['برجر', 'تشيز برجر', 'دبل برجر', 'فرايز'],
-  ),
-  HomeStore(
-    id: '3',
-    name: 'بيتزا روميو',
-    category: 'مطاعم',
-    rating: 4.3,
-    deliveryTime: '25-40 د',
-    deliveryFee: 15,
-    icon: Icons.local_pizza,
-    productNames: ['بيتزا مارجريتا', 'بيتزا فراخ', 'بيتزا مشكل'],
-  ),
-  HomeStore(
-    id: '4',
-    name: 'قهوة النيل',
-    category: 'كافيه',
-    rating: 4.8,
-    deliveryTime: '15-25 د',
-    deliveryFee: 12,
-    icon: Icons.local_cafe,
-    productNames: ['قهوة تركي', 'كابتشينو', 'لاتيه', 'أمريكانو'],
-  ),
-  HomeStore(
-    id: '5',
-    name: 'حلويات العبد',
-    category: 'حلويات',
-    rating: 4.7,
-    deliveryTime: '30-45 د',
-    deliveryFee: 20,
-    icon: Icons.cake,
-    productNames: ['بسبوسة', 'كنافة', 'قطايف', 'بقلاوة'],
-  ),
-  HomeStore(
-    id: '6',
-    name: 'مشويات الشرق',
-    category: 'مشويات',
-    rating: 4.5,
-    deliveryTime: '35-50 د',
-    deliveryFee: 25,
-    icon: Icons.kebab_dining,
-    productNames: ['كباب', 'كفتة', 'شيش طاووق', 'ريش'],
-  ),
-  HomeStore(
-    id: '7',
-    name: 'سوبر ماركت المدينة',
-    category: 'سوبر ماركت',
-    rating: 4.2,
-    deliveryTime: '40-60 د',
-    deliveryFee: 20,
-    icon: Icons.shopping_cart,
-    productNames: ['لبن', 'خبز', 'بيض', 'رز'],
-  ),
-  HomeStore(
-    id: '8',
-    name: 'دجاج كريسبي',
-    category: 'مطاعم',
-    rating: 4.6,
-    deliveryTime: '30-40 د',
-    deliveryFee: 18,
-    icon: Icons.fastfood,
-    productNames: ['دجاج كريسبي', 'زنجر', 'ساندويتش فراخ'],
-  ),
-  HomeStore(
-    id: '9',
-    name: 'عصائر فريش',
-    category: 'كافيه',
-    rating: 4.7,
-    deliveryTime: '15-25 د',
-    deliveryFee: 10,
-    icon: Icons.local_drink,
-    productNames: ['عصير برتقال', 'عصير مانجو', 'ليمون نعناع'],
-  ),
 ];
