@@ -40,8 +40,10 @@ class StoreCardSmall extends StatelessWidget {
                     BorderRadius.vertical(top: Radius.circular(16)),
               ),
               child: Center(
-                child: Icon(store.icon,
-                    size: 38, color: const Color(0xFFFF6B00)),
+                child: store.emoji.isNotEmpty
+                    ? Text(store.emoji, style: const TextStyle(fontSize: 34))
+                    : Icon(store.icon,
+                        size: 38, color: const Color(0xFFFF6B00)),
               ),
             ),
             Padding(
@@ -68,12 +70,14 @@ class StoreCardSmall extends StatelessWidget {
                       Text('${store.rating}',
                           style: const TextStyle(fontSize: 11)),
                       const Spacer(),
-                      const Icon(Icons.access_time,
-                          size: 12, color: Colors.grey),
-                      const SizedBox(width: 3),
-                      Text(store.deliveryTime,
-                          style: const TextStyle(
-                              fontSize: 11, color: Colors.grey)),
+                      if (store.deliveryTime.isNotEmpty) ...[
+                        const Icon(Icons.access_time,
+                            size: 12, color: Colors.grey),
+                        const SizedBox(width: 3),
+                        Text(store.deliveryTime,
+                            style: const TextStyle(
+                                fontSize: 11, color: Colors.grey)),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 5),
