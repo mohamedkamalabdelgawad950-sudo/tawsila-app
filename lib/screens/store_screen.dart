@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
-import '../data/menu_data.dart';
+import '../api.dart';
+import '../models/cart.dart';
+import '../models/home_store.dart';
 import '../models/menu_item.dart';
+import 'cart_screen.dart';
 
 class StoreScreen extends StatefulWidget {
-  final String storeId;
-  final String storeName;
+  final HomeStore store;
 
-  const StoreScreen({
-    super.key,
-    required this.storeId,
-    required this.storeName,
-  });
+  const StoreScreen({super.key, required this.store});
 
   @override
   State<StoreScreen> createState() => _StoreScreenState();
@@ -21,6 +19,7 @@ class _StoreScreenState extends State<StoreScreen> {
 
   List<MenuItem> _items = const [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -28,14 +27,24 @@ class _StoreScreenState extends State<StoreScreen> {
     loadMenu();
   }
 
+  /// المنيو المتاح من جدول `menu_items` للمتجر ده.
   Future<void> loadMenu() async {
-    // TODO: المنيو بييجي من Supabase من خلال loadMenuItems في data/menu_data.dart
-    final items = await loadMenuItems(widget.storeId);
-    if (!mounted) return;
-    setState(() {
-      _items = items;
-      _loading = false;
-    });
+    if (mounted) setState(() => _error = null);
+    try {
+      final rows = await Api.instance.fetchMenu(widget.store.id);
+      final items = [for (final row in rows) MenuItem.fromRow(row)];
+      if (!mounted) return;
+      setState(() {
+        _items = items;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = arabicError(e);
+      });
+    }
   }
 
   /// بيجمع الأصناف تحت تصنيفاتها بنفس الترتيب اللي جاي بيه المنيو.
@@ -53,21 +62,110 @@ class _StoreScreenState extends State<StoreScreen> {
     return [for (final key in order) MapEntry(key, groups[key]!)];
   }
 
+  Future<void> _add(MenuItem item) async {
+    final cart = Cart.instance;
+    if (!cart.isSameStore(widget.store.id)) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('السلة فيها حاجة من متجر تاني'),
+          content: Text(
+              'لو ضفت من ${widget.store.name} السلة القديمة هتتمسح. تحب نكمل؟'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('لا'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('امسح وضيف'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      cart.clear();
+    }
+    if (cart.storeId == null) {
+      cart.startStore(
+          widget.store.id, widget.store.name, widget.store.deliveryFee);
+    }
+    cart.add(item.name, item.price);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('اتضاف: ${item.name}'),
+        duration: const Duration(milliseconds: 900),
+      ),
+    );
+  }
+
+  void _openCart() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CartScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.storeName),
+        title: Text(widget.store.name),
         backgroundColor: _orange,
         foregroundColor: Colors.white,
+        actions: [
+          ListenableBuilder(
+            listenable: Cart.instance,
+            builder: (context, _) {
+              final n = Cart.instance.count;
+              return IconButton(
+                onPressed: _openCart,
+                tooltip: 'السلة',
+                icon: Badge(
+                  isLabelVisible: n > 0,
+                  label: Text('$n'),
+                  backgroundColor: Colors.white,
+                  textColor: _orange,
+                  child: const Icon(Icons.shopping_cart_outlined),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: _buildBody(),
+      bottomNavigationBar: _cartBar(),
     );
   }
 
   Widget _buildBody() {
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.wifi_off, size: 64, color: Colors.grey),
+              const SizedBox(height: 12),
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  setState(() => _loading = true);
+                  loadMenu();
+                },
+                child: const Text('جرب تاني'),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     if (_items.isEmpty) {
@@ -78,9 +176,8 @@ class _StoreScreenState extends State<StoreScreen> {
             const Icon(Icons.storefront, size: 80, color: _orange),
             const SizedBox(height: 16),
             Text(
-              widget.storeName,
-              style: const TextStyle(
-                  fontSize: 22, fontWeight: FontWeight.bold),
+              widget.store.name,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -94,14 +191,46 @@ class _StoreScreenState extends State<StoreScreen> {
 
     final groups = _groupedItems;
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
-      children: [
-        for (final group in groups) ...[
-          _categoryHeader(group.key, group.value.length),
-          for (final item in group.value) _menuItemCard(item),
+    return RefreshIndicator(
+      onRefresh: loadMenu,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          for (final group in groups) ...[
+            _categoryHeader(group.key, group.value.length),
+            for (final item in group.value) _menuItemCard(item),
+          ],
         ],
-      ],
+      ),
+    );
+  }
+
+  Widget _cartBar() {
+    return ListenableBuilder(
+      listenable: Cart.instance,
+      builder: (context, _) {
+        final cart = Cart.instance;
+        if (cart.isEmpty) return const SizedBox.shrink();
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: FilledButton(
+              onPressed: _openCart,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.shopping_cart, size: 20),
+                  const SizedBox(width: 8),
+                  Text('عرض السلة (${cart.count})'),
+                  const SizedBox(width: 10),
+                  Text('${money(cart.total)} ج.م',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -193,17 +322,75 @@ class _StoreScreenState extends State<StoreScreen> {
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Text(
-            '${item.price.toStringAsFixed(0)} ج.م',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: enabled ? _orange : Colors.grey,
-            ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${money(item.price)} ج.م',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: enabled ? _orange : Colors.grey,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _qtyControl(item),
+            ],
           ),
         ],
       ),
+    );
+  }
+
+  Widget _qtyControl(MenuItem item) {
+    return ListenableBuilder(
+      listenable: Cart.instance,
+      builder: (context, _) {
+        final qty = Cart.instance.qtyOf(item.name);
+        if (qty == 0) {
+          return SizedBox(
+            height: 32,
+            child: OutlinedButton(
+              onPressed: () => _add(item),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _orange,
+                side: const BorderSide(color: _orange),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: const Text('أضف', style: TextStyle(fontSize: 13)),
+            ),
+          );
+        }
+        return Container(
+          height: 32,
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF1E5),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => Cart.instance.setQty(item.name, qty - 1),
+                icon: const Icon(Icons.remove, size: 16, color: _orange),
+              ),
+              Text('$qty',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 14)),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _add(item),
+                icon: const Icon(Icons.add, size: 16, color: _orange),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
