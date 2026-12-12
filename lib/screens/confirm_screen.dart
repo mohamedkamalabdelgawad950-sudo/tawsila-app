@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../delivery.dart';
 
 class PlacedOrder {
   final String storeName;
@@ -8,6 +9,8 @@ class PlacedOrder {
   final String payment;
   final double total;
   final int itemCount;
+  final double? distanceKm;
+  final bool feeFromDistance;
 
   const PlacedOrder({
     required this.storeName,
@@ -16,6 +19,8 @@ class PlacedOrder {
     required this.payment,
     required this.total,
     required this.itemCount,
+    this.distanceKm,
+    this.feeFromDistance = false,
   });
 }
 
@@ -91,6 +96,8 @@ class ConfirmScreen extends StatelessWidget {
                   children: [
                     _row('المتجر', order.storeName),
                     _row('الأصناف', '${order.itemCount} صنف'),
+                    if (order.distanceKm != null)
+                      _row('المسافة', distanceLabel(order.distanceKm!)),
                     _row('العنوان', order.address),
                     _row('الدفع', order.payment),
                     const Divider(height: 18),
