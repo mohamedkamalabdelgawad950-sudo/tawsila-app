@@ -10,6 +10,8 @@ class HomeStore {
   final double deliveryFee;
   final int? deliveryMinMinutes;
   final int? deliveryMaxMinutes;
+  final double? latitude;
+  final double? longitude;
   final IconData icon;
   final List<String> productNames;
 
@@ -23,6 +25,8 @@ class HomeStore {
     required this.icon,
     this.deliveryMinMinutes,
     this.deliveryMaxMinutes,
+    this.latitude,
+    this.longitude,
     this.productNames = const [],
   });
 
@@ -46,6 +50,8 @@ class HomeStore {
       deliveryFee: (row['delivery_fee'] as num?)?.toDouble() ?? 0,
       deliveryMinMinutes: (row['delivery_min_minutes'] as num?)?.toInt(),
       deliveryMaxMinutes: (row['delivery_max_minutes'] as num?)?.toInt(),
+      latitude: (row['latitude'] as num?)?.toDouble(),
+      longitude: (row['longitude'] as num?)?.toDouble(),
       icon: iconForCategory(category),
       productNames: productNames,
     );
@@ -54,6 +60,9 @@ class HomeStore {
   /// التقييم بيتعرض بس لما يكون فيه تقييمات حقيقية؛ غير كده بنكتب "جديد"
   /// بدل "0 نجمة" اللي بتخلي المتجر يبان مكسور.
   bool get hasRating => rating > 0;
+
+  /// المتجر عنده موقع محدد؟ لو لأ، التوصيل بيرجع لرسوم المتجر الثابتة.
+  bool get hasLocation => latitude != null && longitude != null;
 
   String get ratingText {
     final s = rating.toStringAsFixed(1);
