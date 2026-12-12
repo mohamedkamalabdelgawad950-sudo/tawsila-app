@@ -27,11 +27,13 @@ jobs:
           tar -xf /tmp/flutter.tar.xz -C "$HOME"
           echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
 
-      - name: Build web
+      - name: Add web platform scaffolding
         run: |
           flutter --disable-analytics
-          flutter pub get
-          flutter build web --release --base-href "/tawsila-app/"
+          flutter create --platforms=web --project-name tawsila .
+
+      - name: Build web
+        run: flutter build web --release --base-href "/tawsila-app/"
 
       - name: Add source ZIP to the site
         run: |
