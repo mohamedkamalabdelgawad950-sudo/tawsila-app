@@ -36,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> loadStores() async {
     // TODO: اقرأ المتاجر من Supabase هنا بدل kStores
+    // deliveryTime هيتكوّن من delivery_min_minutes و delivery_max_minutes بالشكل '${min}-${max} د' (مفيش عمود deliveryTime في جدول stores)
     setState(() {
       _stores = List.from(kStores);
       _loading = false;
