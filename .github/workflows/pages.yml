@@ -39,6 +39,25 @@ jobs:
         run: |
           zip -r build/web/tawsila-source.zip pubspec.yaml pubspec.lock lib test web analysis_options.yaml README.md
 
+      - name: Add Android platform scaffolding
+        run: flutter create --platforms=android --project-name tawsila .
+
+      - name: Prepare the Android manifest
+        run: |
+          sed -i 's|android:label="tawsila"|android:label="توصيلة"|' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+          cat android/app/src/main/AndroidManifest.xml
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Add the APK to the site
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          [ -f "$APK" ] || APK=build/app/outputs/apk/release/app-release.apk
+          cp "$APK" build/web/app-release.apk
+          ls -l build/web/app-release.apk
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
