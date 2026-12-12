@@ -406,7 +406,7 @@ class Api {
 
   Future<List<Map<String, dynamic>>> fetchMenu(String storeId) async {
     final rows = await _send('GET', '/rest/v1/menu_items', query: {
-      'select': 'name,description,price,category,available',
+      'select': 'name,description,price,category,available,image_url',
       'store_id': 'eq.$storeId',
       'available': 'eq.true',
       'order': 'created_at.asc',
