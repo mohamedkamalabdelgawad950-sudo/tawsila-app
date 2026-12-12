@@ -339,6 +339,29 @@ class Api {
     return _profile!;
   }
 
+  /// تعديل الاسم والموبايل مع بعض من شاشة "حسابي".
+  Future<Profile> saveProfile({String? fullName, String? phone}) async {
+    final uid = userId;
+    if (uid == null) {
+      throw ApiException('not_authenticated', code: 'not_authenticated');
+    }
+    final current = _profile;
+    final patch = <String, dynamic>{};
+    if (fullName != null) patch['full_name'] = fullName;
+    if (phone != null) patch['phone'] = phone;
+    if (patch.isEmpty && current != null) return current;
+    await _send('PATCH', '/rest/v1/profiles',
+        query: {'id': 'eq.$uid'}, body: patch, auth: true);
+    _profile = Profile(
+      id: current?.id ?? uid,
+      role: current?.role ?? 'customer',
+      phone: phone ?? current?.phone ?? '',
+      fullName: fullName ?? current?.fullName ?? '',
+    );
+    await _saveSession();
+    return _profile!;
+  }
+
   Future<void> savePhone(String phone) async {
     final uid = userId;
     if (uid == null) throw ApiException('not_authenticated', code: 'not_authenticated');
