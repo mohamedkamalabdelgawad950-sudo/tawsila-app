@@ -50,6 +50,15 @@ class HomeStore {
       productNames: productNames,
     );
   }
+
+  /// التقييم بيتعرض بس لما يكون فيه تقييمات حقيقية؛ غير كده بنكتب "جديد"
+  /// بدل "0 نجمة" اللي بتخلي المتجر يبان مكسور.
+  bool get hasRating => rating > 0;
+
+  String get ratingText {
+    final s = rating.toStringAsFixed(1);
+    return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
+  }
 }
 
 IconData iconForCategory(String category) {
