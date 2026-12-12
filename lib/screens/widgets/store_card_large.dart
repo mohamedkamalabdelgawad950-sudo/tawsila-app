@@ -41,8 +41,10 @@ class StoreCardLarge extends StatelessWidget {
                 ),
               ),
               child: Center(
-                child: Icon(store.icon,
-                    size: 46, color: const Color(0xFFFF6B00)),
+                child: store.emoji.isNotEmpty
+                    ? Text(store.emoji, style: const TextStyle(fontSize: 40))
+                    : Icon(store.icon,
+                        size: 46, color: const Color(0xFFFF6B00)),
               ),
             ),
             Expanded(
@@ -68,13 +70,15 @@ class StoreCardLarge extends StatelessWidget {
                         const SizedBox(width: 4),
                         Text('${store.rating}',
                             style: const TextStyle(fontSize: 13)),
-                        const SizedBox(width: 12),
-                        const Icon(Icons.access_time,
-                            size: 15, color: Colors.grey),
-                        const SizedBox(width: 4),
-                        Text(store.deliveryTime,
-                            style: const TextStyle(
-                                fontSize: 13, color: Colors.grey)),
+                        if (store.deliveryTime.isNotEmpty) ...[
+                          const SizedBox(width: 12),
+                          const Icon(Icons.access_time,
+                              size: 15, color: Colors.grey),
+                          const SizedBox(width: 4),
+                          Text(store.deliveryTime,
+                              style: const TextStyle(
+                                  fontSize: 13, color: Colors.grey)),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 8),
