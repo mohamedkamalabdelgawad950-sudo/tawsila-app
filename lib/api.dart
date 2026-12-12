@@ -357,7 +357,7 @@ class Api {
   Future<List<Map<String, dynamic>>> fetchStores() async {
     final rows = await _send('GET', '/rest/v1/stores', query: {
       'select':
-          'id,name,category,emoji,delivery_fee,rating,delivery_min_minutes,delivery_max_minutes',
+          'id,name,category,emoji,delivery_fee,rating,delivery_min_minutes,delivery_max_minutes,latitude,longitude',
       'active': 'eq.true',
       'order': 'name.asc',
     }) as List;
@@ -397,6 +397,8 @@ class Api {
     required String address,
     required String paymentMethod,
     required List<Map<String, dynamic>> items,
+    double? lat,
+    double? lng,
   }) async {
     final data = await _send('POST', '/rest/v1/rpc/place_order',
         body: {
@@ -404,6 +406,8 @@ class Api {
           'p_address': address,
           'p_payment_method': paymentMethod,
           'p_items': items,
+          'p_lat': lat,
+          'p_lng': lng,
         },
         auth: true);
     final Map<String, dynamic> row;
