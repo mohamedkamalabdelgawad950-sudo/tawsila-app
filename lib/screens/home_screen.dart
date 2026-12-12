@@ -293,7 +293,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        for (final cat in kCategories) _buildSection(cat),
+        // الأقسام اللي فيها متاجر بس. القسم الفاضي مكانه شريط التصنيفات
+        // فوق، مش كارتين فاضيين في وسط الرئيسية.
+        for (final cat in kCategories)
+          if (_stores.any((s) => s.category == cat.key)) _buildSection(cat),
       ],
     );
   }
@@ -310,15 +313,9 @@ class _HomeScreenState extends State<HomeScreen> {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: stores.isEmpty ? 2 : stores.length + 1,
+            itemCount: stores.length + 1,
             separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemBuilder: (_, i) {
-              if (stores.isEmpty) {
-                if (i == 0) return const _ComingSoonCard();
-                return _SeeAllCard(
-                  onTap: () => setState(() => _selectedCategory = cat.key),
-                );
-              }
               if (i < stores.length) {
                 final s = stores[i];
                 return StoreCardSmall(store: s, onTap: () => _openStore(s));
@@ -330,39 +327,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _ComingSoonCard extends StatelessWidget {
-  const _ComingSoonCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 165,
-      decoration: BoxDecoration(
-        color: Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade300),
-      ),
-      child: const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.schedule, color: Colors.grey, size: 32),
-            SizedBox(height: 8),
-            Text(
-              'قريباً',
-              style: TextStyle(
-                color: Colors.grey,
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -386,8 +350,8 @@ class _SeeAllCard extends StatelessWidget {
         child: const Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.arrow_back_ios_new,
-                color: Color(0xFFFF6B00), size: 24),
+            Icon(Icons.chevron_left,
+                color: Color(0xFFFF6B00), size: 26),
             SizedBox(height: 8),
             Text(
               'شوف الكل',
