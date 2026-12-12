@@ -137,7 +137,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final ok = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => AuthScreen(initialPhone: phone),
+        builder: (_) => AuthScreen(initialPhone: phone ?? ''),
       ),
     );
     if (!mounted) return;
