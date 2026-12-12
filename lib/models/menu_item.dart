@@ -5,6 +5,7 @@ class MenuItem {
   final double price;
   final String category;
   final bool available;
+  final String imageUrl;
 
   const MenuItem({
     required this.name,
@@ -12,6 +13,7 @@ class MenuItem {
     this.description = '',
     this.category = '',
     this.available = true,
+    this.imageUrl = '',
   });
 
   factory MenuItem.fromRow(Map<String, dynamic> row) => MenuItem(
@@ -20,5 +22,6 @@ class MenuItem {
         description: '${row['description'] ?? ''}',
         category: '${row['category'] ?? ''}',
         available: row['available'] != false,
+        imageUrl: row['image_url'] is String ? row['image_url'] as String : '',
       );
 }
