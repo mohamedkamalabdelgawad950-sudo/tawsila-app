@@ -4,6 +4,7 @@ import '../models/cart.dart';
 import '../models/home_store.dart';
 import '../models/menu_item.dart';
 import 'cart_screen.dart';
+import 'widgets/rate_store_dialog.dart';
 
 class StoreScreen extends StatefulWidget {
   final HomeStore store;
@@ -25,6 +26,26 @@ class _StoreScreenState extends State<StoreScreen> {
   void initState() {
     super.initState();
     loadMenu();
+    _maybeAskForRating();
+  }
+
+  /// لو العميل عنده طلب متسلّم من المتجر ده ولسه ما قيّمهوش، بنسأله بعد ما الصفحة تفتح.
+  Future<void> _maybeAskForRating() async {
+    try {
+      final pending = await Api.instance.pendingRating(widget.store.id);
+      if (pending == null || !mounted) return;
+      await Future.delayed(const Duration(milliseconds: 900));
+      if (!mounted) return;
+      await showRateStoreDialog(
+        context,
+        storeName: widget.store.name,
+        orderNumber: '${pending['order_number'] ?? ''}',
+        onSubmit: (stars, comment) =>
+            Api.instance.rateOrder('${pending['id']}', stars, comment),
+      );
+    } catch (_) {
+      // التقييم مش حرج، لو فشل مبنوقفش المتجر.
+    }
   }
 
   /// المنيو المتاح من جدول `menu_items` للمتجر ده.
