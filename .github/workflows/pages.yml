@@ -33,7 +33,7 @@ jobs:
           flutter create --platforms=web --project-name tawsila .
 
       - name: Build web
-        run: flutter build web --release --base-href "/tawsila-app/"
+        run: flutter build web --release --base-href "/tawsila-app/" --pwa-strategy=none
 
       - name: Add source ZIP to the site
         run: |
