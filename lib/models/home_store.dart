@@ -57,6 +57,21 @@ class HomeStore {
     );
   }
 
+  /// صف المتجر بنفس أسماء أعمدة الداتابيز، عشان يتحفظ في المفضلة ويتقرأ
+  /// تاني بـ`HomeStore.fromRow`.
+  Map<String, dynamic> toRow() => {
+        'id': id,
+        'name': name,
+        'category': category,
+        'emoji': emoji,
+        'rating': rating,
+        'delivery_fee': deliveryFee,
+        'delivery_min_minutes': deliveryMinMinutes,
+        'delivery_max_minutes': deliveryMaxMinutes,
+        'latitude': latitude,
+        'longitude': longitude,
+      };
+
   /// التقييم بيتعرض بس لما يكون فيه تقييمات حقيقية؛ غير كده بنكتب "جديد"
   /// بدل "0 نجمة" اللي بتخلي المتجر يبان مكسور.
   bool get hasRating => rating > 0;
