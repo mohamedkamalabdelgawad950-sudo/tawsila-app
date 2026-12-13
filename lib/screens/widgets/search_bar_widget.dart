@@ -4,10 +4,15 @@ class SearchBarWidget extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
 
+  /// نص الخانة وهو فاضية. الرئيسية بتسأل عن متجر أو منتج، وصفحة المتجر
+  /// بتسأل عن صنف جوه المنيو.
+  final String hintText;
+
   const SearchBarWidget({
     super.key,
     required this.controller,
     required this.onChanged,
+    this.hintText = 'ابحث عن متجر أو منتج...',
   });
 
   @override
@@ -19,7 +24,7 @@ class SearchBarWidget extends StatelessWidget {
         onChanged: onChanged,
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
-          hintText: 'ابحث عن متجر أو منتج...',
+          hintText: hintText,
           hintStyle: TextStyle(color: Colors.grey[500], fontSize: 14),
           prefixIcon: const Icon(Icons.search, color: Color(0xFFFF6B00)),
           suffixIcon: controller.text.isNotEmpty
