@@ -150,7 +150,47 @@ class Favorites extends ChangeNotifier {
     } catch (_) {
       // ملف محفوظ بايظ: بنبدأ من الأول بدل ما التطبيق يقع.
     }
+    if (userId != null && userId.isNotEmpty) {
+      await _mergeGuestFavorites();
+    }
     notifyListeners();
+  }
+
+  /// مفضلة الضيف بتتنقل لحسابه أول ما يسجل دخول، مش بتتمسح.
+  Future<void> _mergeGuestFavorites() async {
+    const guestKey = '${_prefsPrefix}_guest';
+    if (_prefsKey == guestKey) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(guestKey);
+      if (raw == null || raw.isEmpty) return;
+      final data = jsonDecode(raw);
+      if (data is! Map) return;
+      var added = false;
+      for (final row in (data['stores'] as List? ?? const [])) {
+        if (row is! Map) continue;
+        final fav = FavoriteStore.fromJson(Map<String, dynamic>.from(row));
+        if (fav.id.isEmpty || isStoreSaved(fav.id)) continue;
+        _stores.add(fav);
+        _queue('add', fav.id, null);
+        added = true;
+      }
+      for (final row in (data['products'] as List? ?? const [])) {
+        if (row is! Map) continue;
+        final fav = FavoriteProduct.fromJson(Map<String, dynamic>.from(row));
+        if (fav.productId.isEmpty || isProductSaved(fav.productId)) continue;
+        _products.add(fav);
+        _queue('add', fav.storeId, fav.productId);
+        added = true;
+      }
+      if (added) {
+        await _saveLocal();
+        await _pushPending();
+      }
+      await prefs.remove(guestKey);
+    } catch (_) {
+      // لو النقل فشل، مفضلة الضيف بتفضل مكانها.
+    }
   }
 
   /// بتحفظ المتجر أو بتشيله. بترجّع true لو المتجر بقى في المفضلة.
