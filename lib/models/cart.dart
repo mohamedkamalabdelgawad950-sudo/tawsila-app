@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class CartLine {
+  /// معرّف الصنف في المنيو. السيرفر بيحسب السعر منه، مش من الاسم.
+  final String id;
   final String name;
   final double price;
   int qty;
@@ -15,6 +17,7 @@ class CartLine {
   final List<String> addons;
 
   CartLine({
+    this.id = '',
     required this.name,
     required this.price,
     this.qty = 1,
@@ -23,7 +26,7 @@ class CartLine {
   });
 
   /// مفتاح السطر: نفس الصنف بنفس الحجم ونفس الإضافات = نفس السطر.
-  String get key => '$name|${variant ?? ''}|${addons.join(',')}';
+  String get key => '$id|$name|${variant ?? ''}|${addons.join(',')}';
 
   /// اللي بيتعرض تحت اسم الصنف في السلة والطلبات.
   String get optionsLabel {
@@ -37,6 +40,7 @@ class CartLine {
   double get total => price * qty;
 
   Map<String, dynamic> toJson() => {
+        if (id.isNotEmpty) 'id': id,
         'name': name,
         'price': price,
         'qty': qty,
@@ -85,13 +89,17 @@ class Cart extends ChangeNotifier {
   }
 
   void add(String name, double price,
-      {int qty = 1, String? variant, List<String> addons = const []}) {
-    final key = '$name|${variant ?? ''}|${addons.join(',')}';
+      {String id = '',
+      int qty = 1,
+      String? variant,
+      List<String> addons = const []}) {
+    final key = '$id|$name|${variant ?? ''}|${addons.join(',')}';
     final i = _lines.indexWhere((l) => l.key == key);
     if (i >= 0) {
       _lines[i].qty += qty;
     } else {
       _lines.add(CartLine(
+        id: id,
         name: name,
         price: price,
         qty: qty,
@@ -156,6 +164,7 @@ class Cart extends ChangeNotifier {
         for (final item in (data['lines'] as List? ?? const []))
           if (item is Map)
             CartLine(
+              id: '${item['id'] ?? ''}',
               name: '${item['name'] ?? ''}',
               price: (item['price'] as num?)?.toDouble() ?? 0,
               qty: (item['qty'] as num?)?.toInt() ?? 1,
