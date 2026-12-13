@@ -93,6 +93,7 @@ class _AddressDialogState extends State<_AddressDialog> {
         text: text,
         lat: _lat,
         lng: _lng,
+        clearPin: _lat == null && _lng == null,
       );
       if (!ok) {
         if (!mounted) return;
@@ -183,6 +184,22 @@ class _AddressDialogState extends State<_AddressDialog> {
                 ),
               ),
             ),
+            if (hasLocation)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _saving
+                      ? null
+                      : () => setState(() {
+                            _lat = null;
+                            _lng = null;
+                            _locationNote = null;
+                          }),
+                  icon: const Icon(Icons.location_off, size: 18),
+                  label: const Text('امسح الدبوس'),
+                  style: TextButton.styleFrom(foregroundColor: Colors.black54),
+                ),
+              ),
             if (_locationNote != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
