@@ -617,10 +617,17 @@ class Api {
     return '';
   }
 
-  /// العميل بيلغي الطلب بنفسه، والسيرفر هو اللي بيرفض لو المتجر استلمه.
-  Future<void> cancelOrder(String orderId) async {
+  /// العميل بيلغي الطلب بنفسه، والسيرفر هو اللي بيرفض لو مندوب استلمه.
+  /// السبب اختياري، وبيوصل للمتجر مع الإلغاء.
+  Future<void> cancelOrder(String orderId, {String? reason}) async {
     await _send('POST', '/rest/v1/rpc/cancel_order',
-        body: {'p_order_id': orderId}, auth: true);
+        body: {
+          'p_order_id': orderId,
+          'p_reason': (reason == null || reason.trim().isEmpty)
+              ? null
+              : reason.trim(),
+        },
+        auth: true);
   }
 
   /// آخر طلب متسلّم من المتجر ده ولسه العميل ما قيّمهوش.
