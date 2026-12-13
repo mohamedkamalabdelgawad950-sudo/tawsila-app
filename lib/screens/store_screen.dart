@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../models/cart.dart';
+import '../models/favorites.dart';
 import '../models/home_store.dart';
 import '../models/menu_item.dart';
 import 'cart_screen.dart';
@@ -133,6 +134,36 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
+  /// حفظ المتجر أو شيله من المفضلة.
+  Future<void> _toggleStoreFavorite() async {
+    final saved = await Favorites.instance.toggleStore(widget.store);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(saved ? 'المتجر اتضاف للمفضلة' : 'المتجر اتشال من المفضلة'),
+        duration: const Duration(milliseconds: 1200),
+      ),
+    );
+  }
+
+  /// حفظ الصنف أو شيله من المفضلة.
+  Future<void> _toggleItemFavorite(MenuItem item) async {
+    if (item.id.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('مقدرناش نحفظ الصنف ده دلوقتي.')),
+      );
+      return;
+    }
+    final saved = await Favorites.instance.toggleProduct(widget.store, item);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(saved ? 'الصنف اتضاف للمفضلة' : 'الصنف اتشال من المفضلة'),
+        duration: const Duration(milliseconds: 1200),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -141,6 +172,17 @@ class _StoreScreenState extends State<StoreScreen> {
         backgroundColor: _orange,
         foregroundColor: Colors.white,
         actions: [
+          ListenableBuilder(
+            listenable: Favorites.instance,
+            builder: (context, _) {
+              final saved = Favorites.instance.isStoreSaved(widget.store.id);
+              return IconButton(
+                onPressed: _toggleStoreFavorite,
+                tooltip: saved ? 'شيل من المفضلة' : 'أضف للمفضلة',
+                icon: Icon(saved ? Icons.favorite : Icons.favorite_border),
+              );
+            },
+          ),
           ListenableBuilder(
             listenable: Cart.instance,
             builder: (context, _) {
@@ -322,6 +364,28 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
+  /// قلب صغير جنب اسم الصنف، بيفضله أو بيشيله من المفضلة.
+  Widget _favoriteButton(MenuItem item) {
+    return ListenableBuilder(
+      listenable: Favorites.instance,
+      builder: (context, _) {
+        final saved = Favorites.instance.isProductSaved(item.id);
+        return IconButton(
+          onPressed: () => _toggleItemFavorite(item),
+          tooltip: saved ? 'شيل من المفضلة' : 'أضف للمفضلة',
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 32),
+          icon: Icon(
+            saved ? Icons.favorite : Icons.favorite_border,
+            size: 20,
+            color: saved ? _orange : Colors.grey.shade400,
+          ),
+        );
+      },
+    );
+  }
+
   Widget _menuItemCard(MenuItem item) {
     final enabled = item.available;
     return Container(
@@ -347,13 +411,20 @@ class _StoreScreenState extends State<StoreScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  item.name,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: enabled ? Colors.black87 : Colors.grey,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.name,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: enabled ? Colors.black87 : Colors.grey,
+                        ),
+                      ),
+                    ),
+                    _favoriteButton(item),
+                  ],
                 ),
                 if (item.description.isNotEmpty) ...[
                   const SizedBox(height: 4),
