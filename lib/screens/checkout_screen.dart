@@ -273,6 +273,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       if (!mounted) return;
       final placed = PlacedOrder(
+        orderId: '${row['id'] ?? ''}',
         storeName: '${row['store_name'] ?? cart.storeName}',
         orderNumber: '${row['order_number'] ?? ''}',
         address: '${row['address'] ?? address}',
