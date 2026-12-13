@@ -440,7 +440,7 @@ class Api {
           'select': 'id,item_id,name,price,sort_order',
           'store_id': 'eq.$storeId',
           'order': 'sort_order.asc,name.asc',
-        }) as List;
+        }, auth: true) as List;
         for (final row in opts) {
           if (row is! Map) continue;
           final itemId = '${row['item_id'] ?? ''}';
