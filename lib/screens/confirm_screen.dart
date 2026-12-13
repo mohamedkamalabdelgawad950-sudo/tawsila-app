@@ -41,6 +41,8 @@ class _ConfirmScreenState extends State<ConfirmScreen> {
   String _code = '';
   bool _loadingCode = true;
   String? _codeError;
+  bool _cancelled = false;
+  bool _cancelling = false;
 
   PlacedOrder get order => widget.order;
 
@@ -79,6 +81,54 @@ class _ConfirmScreenState extends State<ConfirmScreen> {
     }
   }
 
+  /// إلغاء الطلب: مسموح بس طول ما المتجر مستلمهوش. السيرفر هو اللي بيقرر.
+  Future<void> _cancel() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إلغاء الطلب؟'),
+        content: const Text(
+          'لو المتجر استلم الطلب خلاص مش هينفع يتلغي من التطبيق. متأكد؟',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('رجوع'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('إلغاء الطلب'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _cancelling = true);
+    try {
+      await Api.instance.cancelOrder(order.orderId);
+      if (!mounted) return;
+      setState(() {
+        _cancelled = true;
+        _cancelling = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم إلغاء الطلب')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _cancelling = false);
+      final msg = e.toString();
+      final tooLate = msg.contains('too_late:');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tooLate
+              ? 'المتجر استلم الطلب خلاص، مش هينفع يتلغي من التطبيق. كلم المتجر.'
+              : arabicError(e)),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -91,18 +141,27 @@ class _ConfirmScreenState extends State<ConfirmScreen> {
               Container(
                 width: 84,
                 height: 84,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFFF1E5),
+                decoration: BoxDecoration(
+                  color: _cancelled
+                      ? Colors.red.shade50
+                      : const Color(0xFFFFF1E5),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.check, size: 46, color: _orange),
+                child: Icon(
+                  _cancelled ? Icons.cancel_outlined : Icons.check,
+                  size: 46,
+                  color: _cancelled ? Colors.red.shade600 : _orange,
+                ),
               ),
               const SizedBox(height: 18),
-              const Text('تم استلام طلبك',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+              Text(_cancelled ? 'تم إلغاء الطلب' : 'تم استلام طلبك',
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               Text(
-                'طلبك وصل لـ${order.storeName} وهنبدأ نحضره حالاً.',
+                _cancelled
+                    ? 'طلبك اتلغى ومش هيتبعت للمتجر.'
+                    : 'طلبك وصل لـ${order.storeName} وهنبدأ نحضره حالاً.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.black54),
               ),
@@ -127,7 +186,7 @@ class _ConfirmScreenState extends State<ConfirmScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              _codeCard(),
+              if (!_cancelled) _codeCard(),
               const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.all(14),
@@ -156,6 +215,22 @@ class _ConfirmScreenState extends State<ConfirmScreen> {
                 ),
               ),
               const SizedBox(height: 22),
+              if (!_cancelled) ...[
+                TextButton(
+                  onPressed: _cancelling ? null : _cancel,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.red.shade600,
+                  ),
+                  child: _cancelling
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('إلغاء الطلب'),
+                ),
+                const SizedBox(height: 4),
+              ],
               FilledButton(
                 onPressed: () {
                   Navigator.popUntil(context, (route) => route.isFirst);
