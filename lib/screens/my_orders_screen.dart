@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../models/order_item.dart';
 import 'widgets/rate_store_dialog.dart';
+import 'widgets/reorder_button.dart';
 
 const _orange = Color(0xFFFF6B00);
 
@@ -140,38 +142,51 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
               borderRadius: BorderRadius.circular(14),
               side: BorderSide(color: Colors.grey.shade200),
             ),
-            child: ListTile(
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => OrderTrackScreen(order: order),
+            child: Column(
+              children: [
+                ListTile(
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => OrderTrackScreen(order: order),
+                      ),
+                    );
+                    _load();
+                  },
+                  leading: const Icon(Icons.receipt_long, color: _orange),
+                  title: Text('${order['store_name'] ?? ''}'),
+                  subtitle: Text(
+                    '#${order['order_number'] ?? ''} · ${_timeLabel(order['created_at'] as String?)}',
                   ),
-                );
-                _load();
-              },
-              leading: const Icon(Icons.receipt_long, color: _orange),
-              title: Text('${order['store_name'] ?? ''}'),
-              subtitle: Text(
-                '#${order['order_number'] ?? ''} · ${_timeLabel(order['created_at'] as String?)}',
-              ),
-              trailing: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(_statusLabels[status] ?? status,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: status == 'cancelled'
-                            ? Colors.red.shade600
-                            : (status == 'done' ? Colors.green.shade700 : _orange),
-                      )),
-                  const SizedBox(height: 2),
-                  Text('${order['total'] ?? 0} ج.م',
-                      style: const TextStyle(fontSize: 13)),
-                ],
-              ),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(_statusLabels[status] ?? status,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: status == 'cancelled'
+                                ? Colors.red.shade600
+                                : (status == 'done'
+                                    ? Colors.green.shade700
+                                    : _orange),
+                          )),
+                      const SizedBox(height: 2),
+                      Text('${order['total'] ?? 0} ج.م',
+                          style: const TextStyle(fontSize: 13)),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ReorderButton(order: order),
+                  ),
+                ),
+              ],
             ),
           );
         },
@@ -310,6 +325,28 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
           const SizedBox(height: 4),
           Text('الإجمالي ${_order['total'] ?? 0} ج.م',
               style: const TextStyle(color: Colors.black54)),
+          if (orderItemsFrom(_order).isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text('أصناف الطلب',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            for (final item in orderItemsFrom(_order))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text('${item.name} ×${item.qty}',
+                          style: const TextStyle(fontSize: 14)),
+                    ),
+                    Text('${money(item.price * item.qty)} ج.م',
+                        style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 12),
+            ReorderButton(order: _order, filled: true),
+          ],
           const SizedBox(height: 18),
           const Text('خطوات الطلب',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
