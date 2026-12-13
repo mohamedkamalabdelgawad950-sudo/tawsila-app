@@ -10,6 +10,29 @@ import 'api.dart';
 ///
 /// الملف ده لوحده عن api.dart عن قصد: بيقرا ويكتب نفس مفتاح الجلسة اللي
 /// Api بيستخدمه، وبعدها Api.restore() بيحمّل الجلسة عادي.
+/// نتيجة إنشاء حساب: تسجيل جديد ولا حساب موجود؟
+class SignUpResult {
+  /// الحساب ده اتعمل دلوقتي (مش حساب قديم بنفس الإيميل).
+  final bool isNewUser;
+
+  /// الإشارة اللي بنينا عليها (identities موجودة في رد Supabase). لو false
+  /// مفيش إشارة موثوقة ومبنبنيش على أي استنتاج.
+  final bool signalKnown;
+
+  /// معرّف المستخدم اللي رجع من Supabase.
+  final String? userId;
+
+  /// فيه جلسة جاهزة (تأكيد الإيميل مطفي)، ولا محتاج تأكيد الأول.
+  final bool hasSession;
+
+  const SignUpResult({
+    required this.isNewUser,
+    required this.signalKnown,
+    required this.userId,
+    required this.hasSession,
+  });
+}
+
 class AuthExtra {
   AuthExtra._();
 
@@ -48,9 +71,13 @@ class AuthExtra {
     throw ApiException(message, status: res.statusCode, code: code);
   }
 
-  /// تسجيل حساب جديد بالإيميل. بيرجع true لو دخل على طول، وfalse لو محتاج
-  /// تأكيد الإيميل الأول.
-  static Future<bool> signUp({
+  /// تسجيل حساب جديد بالإيميل.
+  ///
+  /// `isNewUser` بتفرق بين تسجيل جديد وحساب موجود: Supabase بيرجع نفس الشكل
+  /// في الحالتين، والفرق الوحيد المتاح هو إن `identities` بتكون فاضية
+  /// للحساب الموجود. لو الحقل نفسه مش موجود، `signalKnown` بتبقى false
+  /// وساعتها مبنبنيش على أي استنتاج.
+  static Future<SignUpResult> signUp({
     required String name,
     required String phone,
     required String email,
@@ -61,13 +88,91 @@ class AuthExtra {
       'password': password,
       'data': {'full_name': name, 'phone': phone},
     });
-    if (data is Map && data['access_token'] == null) {
+    final map = data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+    final user = map['user'] is Map
+        ? Map<String, dynamic>.from(map['user'] as Map)
+        : <String, dynamic>{};
+    final identities = user['identities'];
+    final userId = '${user['id'] ?? ''}';
+    final hasSession = map['access_token'] != null;
+
+    if (hasSession) {
+      await _saveSession(map);
+    } else {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_sessionKey);
-      return false;
     }
-    await _saveSession(data as Map);
-    return true;
+
+    return SignUpResult(
+      isNewUser: identities is List && identities.isNotEmpty,
+      signalKnown: identities is List,
+      userId: userId.isEmpty ? null : userId,
+      hasSession: hasSession,
+    );
+  }
+
+  /// التوكن الحالي من الجلسة المخزنة، أو null لو مفيش جلسة.
+  static Future<String?> token() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_sessionKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final session = jsonDecode(raw);
+      if (session is Map) {
+        final value = '${session['access_token'] ?? ''}';
+        return value.isEmpty ? null : value;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// معرّف المستخدم في الجلسة المخزنة.
+  static Future<String?> sessionUserId() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_sessionKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final session = jsonDecode(raw);
+      if (session is Map) {
+        final value = '${session['user_id'] ?? ''}';
+        return value.isEmpty ? null : value;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// نداء REST بجلسة العميل (للإحالة وغيرها).
+  static Future<dynamic> authed(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    final bearer = await token();
+    if (bearer == null) throw ApiException('not_authenticated', code: 'not_authenticated');
+    final uri = Uri.parse('${Api.base}$path');
+    final headers = {
+      ..._headers,
+      'Authorization': 'Bearer $bearer',
+    };
+    late http.Response res;
+    if (method == 'GET') {
+      res = await http.get(uri, headers: headers).timeout(_timeout);
+    } else {
+      res = await http
+          .post(uri, headers: headers, body: jsonEncode(body ?? {}))
+          .timeout(_timeout);
+    }
+    final text = utf8.decode(res.bodyBytes);
+    dynamic data;
+    if (text.isNotEmpty) {
+      try {
+        data = jsonDecode(text);
+      } catch (_) {
+        data = text;
+      }
+    }
+    if (res.statusCode >= 200 && res.statusCode < 300) return data;
+    throw ApiException('http ${res.statusCode}', status: res.statusCode);
   }
 
   static Future<void> signIn(String email, String password) async {
