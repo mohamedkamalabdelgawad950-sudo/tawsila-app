@@ -346,7 +346,52 @@ class Addresses extends ChangeNotifier {
     } catch (_) {
       // ملف محفوظ بايظ: بنبدأ من الأول بدل ما التطبيق يقع.
     }
+    if (Api.instance.isLoggedIn && _prefsKeyOverride == null) {
+      await _mergeGuestAddresses();
+    }
     notifyListeners();
+  }
+
+  /// عناوين الضيف بتتنقل لحسابه أول ما يسجل دخول، مش بتتمسح.
+  Future<void> _mergeGuestAddresses() async {
+    const guestKey = '${_prefsPrefix}_guest';
+    if (_prefsKey == guestKey) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(guestKey);
+      if (raw == null || raw.isEmpty) return;
+      final data = jsonDecode(raw);
+      final rows = data is Map ? (data['items'] as List? ?? const []) : data;
+      if (rows is! List) return;
+      var added = false;
+      for (final row in rows) {
+        if (row is! Map) continue;
+        final address = SavedAddress.fromJson(Map<String, dynamic>.from(row));
+        if (address.text.length < minTextLength) continue;
+        if (_items.any((a) => a.text == address.text)) continue;
+        final now = DateTime.now();
+        final id = '$_localIdPrefix${now.microsecondsSinceEpoch}${_items.length}';
+        _items.add(SavedAddress(
+          id: id,
+          label: address.label,
+          text: address.text,
+          lat: address.lat,
+          lng: address.lng,
+          isDefault: false,
+          createdAt: now,
+          updatedAt: now,
+        ));
+        _queue('add', id);
+        added = true;
+      }
+      if (added) {
+        await _saveLocal();
+        unawaited(_syncQuietly());
+      }
+      await prefs.remove(guestKey);
+    } catch (_) {
+      // لو النقل فشل، عناوين الضيف بتفضل مكانها ومش بنكسر الشاشة.
+    }
   }
 
   /// بيضيف عنوان جديد. بيرجّع null لو العنوان قصير أو فاضي.
@@ -391,6 +436,7 @@ class Addresses extends ChangeNotifier {
     String? text,
     double? lat,
     double? lng,
+    bool clearPin = false,
   }) async {
     final index = _items.indexWhere((a) => a.id == id);
     if (index < 0) return false;
@@ -398,12 +444,16 @@ class Addresses extends ChangeNotifier {
     final newText = (text ?? current.text).trim();
     if (newText.length < minTextLength) return false;
     final newLabel = (label ?? current.label).trim();
-    _items[index] = current.copyWith(
+    _items[index] = SavedAddress(
+      id: current.id,
       label: newLabel.isEmpty ? current.label : newLabel,
       text: newText,
-      lat: lat ?? current.lat,
-      lng: lng ?? current.lng,
+      lat: clearPin ? null : (lat ?? current.lat),
+      lng: clearPin ? null : (lng ?? current.lng),
+      isDefault: current.isDefault,
+      createdAt: current.createdAt,
       updatedAt: DateTime.now(),
+      serverUpdatedAt: current.serverUpdatedAt,
     );
     _queue('update', id);
     notifyListeners();
@@ -471,9 +521,12 @@ class Addresses extends ChangeNotifier {
   Future<void> _runSync() async {
     try {
       var rows = await _remote.fetch();
-      await _pushPending(rows);
-      // بنسحب الحالة بعد ما رفعنا، عشان اللي عندنا يبقى مطابق للسيرفر.
-      rows = await _remote.fetch();
+      final pushed = await _pushPending(rows);
+      // بنسحب الحالة تاني بس لو فعلاً رفعنا حاجة، عشان مفيش قراية زيادة
+      // من غير لزوم مع كل تعديل صغير.
+      if (pushed) {
+        rows = await _remote.fetch();
+      }
       _pullRows(rows);
       _serverReady = true;
       await _saveLocal();
@@ -492,7 +545,8 @@ class Addresses extends ChangeNotifier {
   }
 
   /// بترفع التغييرات المحلية بالترتيب: إضافة، تعديل، حذف، وبعدين الافتراضي.
-  Future<void> _pushPending(List<Map<String, dynamic>> rows) async {
+  Future<bool> _pushPending(List<Map<String, dynamic>> rows) async {
+    var pushed = false;
     final serverById = <String, Map<String, dynamic>>{
       for (final row in rows)
         if ('${row['id'] ?? ''}'.isNotEmpty) '${row['id']}': row,
@@ -512,6 +566,7 @@ class Addresses extends ChangeNotifier {
         lng: local.lng,
       );
       if (row != null) {
+        pushed = true;
         _replaceWithServerRow(change.id, row);
         serverById['${row['id']}'] = row;
       }
@@ -550,6 +605,7 @@ class Addresses extends ChangeNotifier {
         lng: local.lng,
       );
       if (updated != null) {
+        pushed = true;
         _applyServerRow(updated);
         serverById[change.id] = updated;
       }
@@ -571,32 +627,38 @@ class Addresses extends ChangeNotifier {
           continue;
         }
         await _remote.delete(change.id);
+        pushed = true;
         serverById.remove(change.id);
       }
       _pending.remove(change);
     }
 
-    await _pushDefault(serverById);
+    if (await _pushDefault(serverById)) pushed = true;
+    return pushed;
   }
 
   /// الافتراضي: بنشيل الافتراضي عن الباقي الأول عشان الفهرس اللي بيسمح
   /// بعنوان افتراضي واحد ما يرفضش الطلب.
-  Future<void> _pushDefault(Map<String, Map<String, dynamic>> serverById) async {
+  Future<bool> _pushDefault(Map<String, Map<String, dynamic>> serverById) async {
     final wanted = _pendingDefaultId;
-    if (wanted == null) return;
-    if (wanted.startsWith(_localIdPrefix)) return; // هيترفع في المزامنة الجاية
+    if (wanted == null) return false;
+    if (wanted.startsWith(_localIdPrefix)) return false; // هيترفع في المزامنة الجاية
+    var pushed = false;
     for (final row in serverById.values) {
       final id = '${row['id'] ?? ''}';
       if (id.isEmpty || id == wanted) continue;
       if (row['is_default'] == true) {
         await _remote.setDefault(id, false);
+        pushed = true;
       }
     }
     final wantedRow = serverById[wanted];
     if (wantedRow == null || wantedRow['is_default'] != true) {
       await _remote.setDefault(wanted, true);
+      pushed = true;
     }
     _pendingDefaultId = null;
+    return pushed;
   }
 
   /// بتسحب صفوف السيرفر: الجديد بينزل عندنا، والأحدث بيكسب، واللي اتشال
