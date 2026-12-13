@@ -485,6 +485,36 @@ class Api {
     await _send('POST', '/rest/v1/rpc/cancel_order',
         body: {'p_order_id': orderId}, auth: true);
   }
+
+  /// آخر طلب متسلّم من المتجر ده ولسه العميل ما قيّمهوش.
+  Future<Map<String, dynamic>?> pendingRating(String storeId) async {
+    if (_session == null) return null;
+    final data = await _send('GET', '/rest/v1/orders', auth: true, query: {
+      'select': 'id,order_number,order_ratings(id)',
+      'store_id': 'eq.$storeId',
+      'status': 'eq.done',
+      'order': 'created_at.desc',
+      'limit': '5',
+    });
+    if (data is! List) return null;
+    for (final row in data) {
+      if (row is! Map) continue;
+      final ratings = row['order_ratings'];
+      if (ratings is List && ratings.isEmpty) {
+        return Map<String, dynamic>.from(row);
+      }
+    }
+    return null;
+  }
+
+  /// تقييم الطلب بعد التسليم. السيرفر بيرفض لو الطلب مش متسلّم أو اتقيّم قبل كده.
+  Future<void> rateOrder(String orderId, int stars, String? comment) async {
+    await _send('POST', '/rest/v1/rpc/rate_order', auth: true, body: {
+      'p_order_id': orderId,
+      'p_stars': stars,
+      'p_comment': comment,
+    });
+  }
 }
 
 /// سعر من غير أصفار زيادة: 60 -> "60" و 42.5 -> "42.5"
