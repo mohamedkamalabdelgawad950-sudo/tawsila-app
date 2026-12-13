@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
+import 'models/addresses.dart';
 import 'models/cart.dart';
 import 'models/favorites.dart';
 import 'screens/home_screen.dart';
@@ -10,6 +13,9 @@ Future<void> main() async {
   await Api.instance.restore();
   await Cart.instance.restore();
   await Favorites.instance.restore();
+  await Addresses.instance.restore();
+  // مزامنة العناوين مع الحساب في الخلفية لو العميل مسجل دخول.
+  unawaited(Addresses.instance.syncWithAccount());
   runApp(const TawsilaApp());
 }
 
