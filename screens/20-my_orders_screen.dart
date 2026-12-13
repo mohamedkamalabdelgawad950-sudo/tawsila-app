@@ -1,0 +1,447 @@
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../models/order_item.dart';
+import 'widgets/rate_store_dialog.dart';
+import 'widgets/reorder_button.dart';
+
+const _orange = Color(0xFFFF6B00);
+
+const _statusLabels = <String, String>{
+  'new': 'جديد',
+  'prep': 'قيد التحضير',
+  'way': 'في الطريق',
+  'done': 'تم التسليم',
+  'cancelled': 'ملغي',
+};
+
+const _stepLabels = <String, String>{
+  'new': 'الطلب وصل للمتجر',
+  'prep': 'المتجر قبل الطلب',
+  'taken': 'المندوب استلمه',
+  'way': 'في الطريق للعميل',
+  'done': 'اتسلّم',
+  'cancelled': 'اتلغى',
+};
+
+String _timeLabel(String? iso) {
+  final dt = DateTime.tryParse(iso ?? '');
+  if (dt == null) return '';
+  final local = dt.toLocal();
+  final h = local.hour.toString().padLeft(2, '0');
+  final m = local.minute.toString().padLeft(2, '0');
+  return '$h:$m';
+}
+
+/// طلبات العميل: كل طلب بحالته، وبيفتح تفاصيله بخطواته.
+class MyOrdersScreen extends StatefulWidget {
+  const MyOrdersScreen({super.key});
+
+  @override
+  State<MyOrdersScreen> createState() => _MyOrdersScreenState();
+}
+
+class _MyOrdersScreenState extends State<MyOrdersScreen> {
+  static const int _pageSize = 20;
+
+  List<Map<String, dynamic>> _orders = const [];
+  bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasMore = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final rows = await Api.instance.myOrders(limit: _pageSize, offset: 0);
+      if (!mounted) return;
+      setState(() {
+        _orders = rows;
+        _hasMore = rows.length == _pageSize;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = arabicError(e);
+      });
+    }
+  }
+
+  /// بيجيب الصفحة اللي بعدها، عشان الطلبات القديمة متختفيش.
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final rows = await Api.instance
+          .myOrders(limit: _pageSize, offset: _orders.length);
+      if (!mounted) return;
+      setState(() {
+        _orders = [..._orders, ...rows];
+        _hasMore = rows.length == _pageSize;
+        _loadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(arabicError(e))),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('طلباتي'),
+        backgroundColor: _orange,
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      body: _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: _load, child: const Text('جرب تاني')),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_orders.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.receipt_long_outlined, size: 56, color: Colors.black26),
+              const SizedBox(height: 12),
+              const Text('لسه مطلبتش حاجة.',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              const Text('اطلب من أي متجر وهتلاقي طلبك هنا بمجرد ما يتعمل.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.black54)),
+            ],
+          ),
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.separated(
+        padding: const EdgeInsets.all(12),
+        itemCount: _orders.length + (_hasMore ? 1 : 0),
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (context, i) {
+          if (i >= _orders.length) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: OutlinedButton(
+                onPressed: _loadingMore ? null : _loadMore,
+                child: _loadingMore
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('عرض طلبات أقدم'),
+              ),
+            );
+          }
+          final order = _orders[i];
+          final status = '${order['status'] ?? ''}';
+          return Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: Colors.grey.shade200),
+            ),
+            child: Column(
+              children: [
+                ListTile(
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => OrderTrackScreen(order: order),
+                      ),
+                    );
+                    _load();
+                  },
+                  leading: const Icon(Icons.receipt_long, color: _orange),
+                  title: Text('${order['store_name'] ?? ''}'),
+                  subtitle: Text(
+                    '#${order['order_number'] ?? ''} · ${_timeLabel(order['created_at'] as String?)}',
+                  ),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(_statusLabels[status] ?? status,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: status == 'cancelled'
+                                ? Colors.red.shade600
+                                : (status == 'done'
+                                    ? Colors.green.shade700
+                                    : _orange),
+                          )),
+                      const SizedBox(height: 2),
+                      Text('${order['total'] ?? 0} ج.م',
+                          style: const TextStyle(fontSize: 13)),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ReorderButton(order: order),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// تفاصيل طلب واحد: خطواته بالوقت، والإلغاء لو لسه جديد، والتقييم لو اتسلّم.
+class OrderTrackScreen extends StatefulWidget {
+  final Map<String, dynamic> order;
+
+  const OrderTrackScreen({super.key, required this.order});
+
+  @override
+  State<OrderTrackScreen> createState() => _OrderTrackScreenState();
+}
+
+class _OrderTrackScreenState extends State<OrderTrackScreen> {
+  late Map<String, dynamic> _order = widget.order;
+  bool _busy = false;
+
+  String get _status => '${_order['status'] ?? ''}';
+
+  List<Map<String, dynamic>> get _steps {
+    final raw = _order['order_events'];
+    final rows = <Map<String, dynamic>>[];
+    if (raw is List) {
+      for (final e in raw) {
+        if (e is Map) rows.add(Map<String, dynamic>.from(e));
+      }
+    }
+    rows.sort((a, b) => '${a['happened_at'] ?? ''}'
+        .compareTo('${b['happened_at'] ?? ''}'));
+    return rows;
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final rows = await Api.instance.myOrders(limit: 100);
+      final found = rows.where((o) => o['id'] == _order['id']).toList();
+      if (!mounted || found.isEmpty) return;
+      setState(() => _order = found.first);
+    } catch (_) {
+      // لو الشبكة وقعت، بنسيب البيانات القديمة زي ما هي.
+    }
+  }
+
+  Future<void> _cancel() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إلغاء الطلب؟'),
+        content: const Text(
+          'ينفع تلغي طول ما المندوب لسه ماستلمش الطلب. متأكد؟',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('رجوع'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('إلغاء الطلب'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      await Api.instance.cancelOrder('${_order['id']}');
+      await _refresh();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم إلغاء الطلب')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final tooLate = e.toString().contains('too_late:');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tooLate
+              ? 'المتجر استلم الطلب خلاص، مش هينفع يتلغي من التطبيق. كلم المتجر.'
+              : arabicError(e)),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _rate() async {
+    await showRateStoreDialog(
+      context,
+      storeName: '${_order['store_name'] ?? ''}',
+      orderNumber: '${_order['order_number'] ?? ''}',
+      onSubmit: (stars, comment) =>
+          Api.instance.rateOrder('${_order['id']}', stars, comment),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = _steps;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('طلب رقم ${_order['order_number'] ?? ''}'),
+        backgroundColor: _orange,
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              Text('${_order['store_name'] ?? ''}',
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.bold)),
+              const Spacer(),
+              Text(
+                _statusLabels[_status] ?? _status,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: _status == 'cancelled'
+                      ? Colors.red.shade600
+                      : (_status == 'done' ? Colors.green.shade700 : _orange),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text('الإجمالي ${_order['total'] ?? 0} ج.م',
+              style: const TextStyle(color: Colors.black54)),
+          if (orderItemsFrom(_order).isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text('أصناف الطلب',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            for (final item in orderItemsFrom(_order))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                          '${item.name}${item.optionsLabel.isEmpty ? '' : ' (${item.optionsLabel})'} ×${item.qty}',
+                          style: const TextStyle(fontSize: 14)),
+                    ),
+                    Text('${money(item.price * item.qty)} ج.م',
+                        style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 12),
+            ReorderButton(order: _order, filled: true),
+          ],
+          const SizedBox(height: 18),
+          const Text('خطوات الطلب',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          for (final step in steps)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Icon(
+                    step['status'] == 'cancelled'
+                        ? Icons.cancel_outlined
+                        : Icons.check_circle,
+                    size: 18,
+                    color: step['status'] == 'cancelled'
+                        ? Colors.red.shade400
+                        : _orange,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _stepLabels['${step['status']}'] ?? '${step['status']}',
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                  Text(
+                    _timeLabel(step['happened_at'] as String?),
+                    style: const TextStyle(fontSize: 12.5, color: Colors.black45),
+                  ),
+                ],
+              ),
+            ),
+          if (steps.isEmpty)
+            const Text('مفيش خطوات مسجلة للطلب ده.',
+                style: TextStyle(color: Colors.black45)),
+          const SizedBox(height: 24),
+          if (_status == 'new' ||
+              (_status == 'prep' && _order['taken_at'] == null))
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _cancel,
+              style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade600),
+              icon: const Icon(Icons.close),
+              label: const Text('إلغاء الطلب'),
+            ),
+          if (_status == 'done')
+            FilledButton.icon(
+              onPressed: _rate,
+              icon: const Icon(Icons.star_border),
+              label: const Text('قيّم المتجر'),
+            ),
+        ],
+      ),
+    );
+  }
+}
