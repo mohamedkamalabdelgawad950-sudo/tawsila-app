@@ -519,7 +519,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const Icon(Icons.delivery_dining, size: 20, color: _orange),
                 const SizedBox(width: 8),
                 Text(
-                  'رسوم التوصيل: ${money(deliveryFeeForDistance(km))} ج.م',
+                  'رسوم التوصيل: ${money(_deliveryFee)} ج.م',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
