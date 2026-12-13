@@ -423,7 +423,42 @@ class Api {
       'available': 'eq.true',
       'order': 'created_at.asc',
     }) as List;
-    return rows.cast<Map<String, dynamic>>();
+    final items = [
+      for (final row in rows)
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+    if (items.isEmpty) return items;
+    // الأحجام والإضافات: بنقراها من جداولها وبنحطها جوه كل صنف.
+    // أي حاجة مش موجودة في الداتابيز مش هتتعرض للعميل، فمش هيتبعت
+    // للسيرفر اسم مش معروف.
+    final variants = <String, List<Map<String, dynamic>>>{};
+    final addons = <String, List<Map<String, dynamic>>>{};
+    for (final table in ['menu_item_variants', 'menu_item_addons']) {
+      final target = table == 'menu_item_variants' ? variants : addons;
+      try {
+        final opts = await _send('GET', '/rest/v1/$table', query: {
+          'select': 'id,item_id,name,price,sort_order',
+          'store_id': 'eq.$storeId',
+          'order': 'sort_order.asc,name.asc',
+        }) as List;
+        for (final row in opts) {
+          if (row is! Map) continue;
+          final itemId = '${row['item_id'] ?? ''}';
+          if (itemId.isEmpty) continue;
+          target.putIfAbsent(itemId, () => <Map<String, dynamic>>[]).add(
+                Map<String, dynamic>.from(row),
+              );
+        }
+      } catch (_) {
+        // لو الجدول مش متاح، المنيو بيفضل زي ما هو من غير اختيارات.
+      }
+    }
+    for (final item in items) {
+      final id = '${item['id'] ?? ''}';
+      item['variants'] = variants[id] ?? const [];
+      item['addons'] = addons[id] ?? const [];
+    }
+    return items;
   }
 
   /// متجر واحد بمعرّفه، حتى لو مش ظاهر في الرئيسية (متجر قفل مثلًا).
