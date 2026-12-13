@@ -415,6 +415,22 @@ class Api {
   }
 
   /// إنشاء الطلب. الدالة بتقرأ الأسعار من الداتابيز وترجع صف الطلب كامل.
+  /// سعر التوصيل اللي السيرفر بيحسبه دلوقتي: أرخص سعر مندوب متاح
+  /// للمسافة، أو السعر القياسي لو مفيش مندوب متاح.
+  Future<Map<String, dynamic>> quoteDeliveryFee({
+    required String storeId,
+    double? lat,
+    double? lng,
+  }) async {
+    final data = await _send('POST', '/rest/v1/rpc/quote_delivery_fee',
+        body: {'p_store_id': storeId, 'p_lat': lat, 'p_lng': lng}, auth: true);
+    if (data is Map) return data.cast<String, dynamic>();
+    if (data is List && data.isNotEmpty) {
+      return (data.first as Map).cast<String, dynamic>();
+    }
+    throw ApiException('رد غير متوقع من السيرفر', code: 'bad_response');
+  }
+
   Future<Map<String, dynamic>> placeOrder({
     required String storeId,
     required String address,
@@ -422,6 +438,7 @@ class Api {
     required List<Map<String, dynamic>> items,
     double? lat,
     double? lng,
+    num? quotedFee,
   }) async {
     final data = await _send('POST', '/rest/v1/rpc/place_order',
         body: {
@@ -431,6 +448,7 @@ class Api {
           'p_items': items,
           'p_lat': lat,
           'p_lng': lng,
+          'p_quoted_fee': quotedFee,
         },
         auth: true);
     final Map<String, dynamic> row;
