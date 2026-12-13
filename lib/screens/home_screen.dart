@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../data/home_mock_data.dart';
 import '../models/cart.dart';
+import '../models/favorites.dart';
 import '../models/home_store.dart';
 import 'cart_screen.dart';
 import 'auth_screen.dart';
+import 'favorites_screen.dart';
 import 'profile_screen.dart';
 import 'my_orders_screen.dart';
 import 'store_screen.dart';
@@ -34,6 +38,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     loadStores();
+    // مفضلة الحساب من السيرفر، من غير ما نعطّل فتح الرئيسية.
+    unawaited(Favorites.instance.syncWithAccount());
   }
 
   @override
@@ -123,6 +129,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _openFavorites() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const FavoritesScreen()),
+    );
+  }
+
   void _openProfile() {
     if (!Api.instance.isLoggedIn) {
       Navigator.push(
@@ -198,6 +211,20 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const Spacer(),
+          ListenableBuilder(
+            listenable: Favorites.instance,
+            builder: (context, _) {
+              final hasFavorites = Favorites.instance.count > 0;
+              return IconButton(
+                onPressed: _openFavorites,
+                tooltip: 'المفضلة',
+                icon: Icon(
+                  hasFavorites ? Icons.favorite : Icons.favorite_border,
+                  color: hasFavorites ? const Color(0xFFFF6B00) : null,
+                ),
+              );
+            },
+          ),
           IconButton(
             onPressed: () => Navigator.push(
               context,
