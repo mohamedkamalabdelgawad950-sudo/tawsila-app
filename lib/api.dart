@@ -479,6 +479,12 @@ class Api {
     }
     return '';
   }
+
+  /// العميل بيلغي الطلب بنفسه، والسيرفر هو اللي بيرفض لو المتجر استلمه.
+  Future<void> cancelOrder(String orderId) async {
+    await _send('POST', '/rest/v1/rpc/cancel_order',
+        body: {'p_order_id': orderId}, auth: true);
+  }
 }
 
 /// سعر من غير أصفار زيادة: 60 -> "60" و 42.5 -> "42.5"
