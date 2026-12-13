@@ -974,33 +974,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _coupon,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: _decoration('اكتب الكود لو معاك'),
-                  onSubmitted: (_) => _applyCoupon(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                height: 46,
-                child: FilledButton(
-                  onPressed: _couponBusy ? null : _applyCoupon,
-                  style: FilledButton.styleFrom(backgroundColor: _orange),
-                  child: _couponBusy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Text('تطبيق'),
-                ),
-              ),
-            ],
+          TextField(
+            controller: _coupon,
+            textCapitalization: TextCapitalization.characters,
+            decoration: _decoration('اكتب الكود لو معاك'),
+            onSubmitted: (_) => _applyCoupon(),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 46,
+            child: FilledButton(
+              onPressed: _couponBusy ? null : _applyCoupon,
+              style: FilledButton.styleFrom(backgroundColor: _orange),
+              child: _couponBusy
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Text('تطبيق الكود'),
+            ),
           ),
           if (_couponError != null)
             Padding(
