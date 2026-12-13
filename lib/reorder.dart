@@ -139,6 +139,12 @@ void applyReorder(ReorderData data) {
     lng: data.storeLng,
   );
   for (final line in data.plan.lines) {
-    cart.add(line.name, line.price, qty: line.qty);
+    cart.add(
+      line.name,
+      line.price,
+      qty: line.qty,
+      variant: line.variant,
+      addons: line.addons,
+    );
   }
 }
