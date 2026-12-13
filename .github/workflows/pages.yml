@@ -37,7 +37,7 @@ jobs:
 
       - name: Add source ZIP to the site
         run: |
-          zip -r build/web/tawsila-source.zip pubspec.yaml pubspec.lock lib test web analysis_options.yaml README.md
+          zip -r build/web/source.zip pubspec.yaml pubspec.lock lib test web analysis_options.yaml README.md
 
       - name: Add Android platform scaffolding
         run: flutter create --platforms=android --project-name tawsila .
