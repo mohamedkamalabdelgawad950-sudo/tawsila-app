@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../models/favorites.dart';
 
 class AuthScreen extends StatefulWidget {
   /// رقم الموبايل اللي العميل كتبه في صفحة الطلب، عشان ميكتبهوش تاني.
@@ -79,6 +82,10 @@ class _AuthScreenState extends State<AuthScreen> {
       } else {
         await Api.instance.signIn(email, pass);
       }
+      if (!mounted) return;
+      // مفضلة الحساب اللي دخل دلوقتي، ومزامنتها في الخلفية.
+      await Favorites.instance.restore();
+      unawaited(Favorites.instance.syncWithAccount());
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
