@@ -129,7 +129,17 @@ class _StoreScreenState extends State<StoreScreen> {
         lng: widget.store.longitude,
       );
     }
-    cart.add(item.name, item.price);
+    var variant = item.variants.isEmpty ? null : item.variants.first.name;
+    var addons = <String>[];
+    var price = item.price;
+    if (item.hasOptions) {
+      final picked = await _pickOptions(item);
+      if (picked == null) return;
+      variant = picked.$1;
+      addons = picked.$2;
+      price = picked.$3;
+    }
+    cart.add(item.name, price, variant: variant, addons: addons);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -515,6 +525,100 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
+  /// نافذة اختيار الحجم والإضافات. بترجّع (الحجم، الإضافات، سعر الوحدة)
+  /// أو null لو العميل قفلها.
+  Future<(String?, List<String>, double)?> _pickOptions(MenuItem item) {
+    String? variant = item.variants.isEmpty ? null : item.variants.first.name;
+    final chosen = <String>{};
+    return showModalBottomSheet<(String?, List<String>, double)>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          double unit() => item.unitPrice(
+                variant: variant,
+                addons: chosen.toList(),
+              );
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: 16 + MediaQuery.of(ctx).viewInsets.bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(item.name,
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.bold)),
+                if (item.variants.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text('اختار الحجم',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final v in item.variants)
+                        ChoiceChip(
+                          label: Text('${v.name} · ${money(v.price)} ج.م'),
+                          selected: variant == v.name,
+                          selectedColor: const Color(0xFFFFF1E5),
+                          onSelected: (_) => setSheet(() => variant = v.name),
+                        ),
+                    ],
+                  ),
+                ],
+                if (item.addons.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text('إضافات',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final a in item.addons)
+                        FilterChip(
+                          label: Text('${a.name} +${money(a.price)}'),
+                          selected: chosen.contains(a.name),
+                          selectedColor: const Color(0xFFFFF1E5),
+                          onSelected: (on) => setSheet(() {
+                            if (on) {
+                              chosen.add(a.name);
+                            } else {
+                              chosen.remove(a.name);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 16),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _orange,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => Navigator.pop(
+                      ctx, (variant, chosen.toList(), unit())),
+                  child: Text('أضف للسلة · ${money(unit())} ج.م'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _qtyControl(MenuItem item) {
     return ListenableBuilder(
       listenable: Cart.instance,
@@ -548,7 +652,14 @@ class _StoreScreenState extends State<StoreScreen> {
             children: [
               IconButton(
                 visualDensity: VisualDensity.compact,
-                onPressed: () => Cart.instance.setQty(item.name, qty - 1),
+                onPressed: () {
+                  final line = Cart.instance.lines
+                      .where((l) => l.name == item.name)
+                      .lastOrNull;
+                  if (line != null) {
+                    Cart.instance.setQty(line.key, line.qty - 1);
+                  }
+                },
                 icon: const Icon(Icons.remove, size: 16, color: _orange),
               ),
               Text('$qty',
