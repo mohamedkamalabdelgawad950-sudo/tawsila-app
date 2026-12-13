@@ -296,6 +296,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       // السيرفر بيرفض لو سعر التوصيل اللي العميل شافه اتغير. مش بنخصم
       // ولا بنزود من غير ما العميل يشوف الرقم الجديد ويوافق عليه.
       final msg = e.toString();
+      final minIdx = msg.indexOf('min_order:');
+      if (minIdx >= 0) {
+        final raw = msg.substring(minIdx + 'min_order:'.length);
+        final numText = RegExp(r'[0-9.]+').firstMatch(raw)?.group(0) ?? '';
+        final minAmount = double.tryParse(numText);
+        setState(() {
+          _busy = false;
+          _error = minAmount == null
+              ? 'المتجر ده ليه حد أدنى للطلب. زوّد شوية في السلة وجرب تاني.'
+              : 'أقل مبلغ للطلب من المتجر ده ${money(minAmount)} ج.م. '
+                  'زوّد ${money(minAmount - cart.subtotal)} ج.م في السلة وجرب تاني.';
+        });
+        return;
+      }
       final i = msg.indexOf('fee_changed:');
       if (i >= 0) {
         final raw = msg.substring(i + 'fee_changed:'.length);
