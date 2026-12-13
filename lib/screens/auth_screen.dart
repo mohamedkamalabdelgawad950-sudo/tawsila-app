@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../auth_extra.dart';
+import '../auth_nav.dart';
 import '../models/addresses.dart';
 import '../models/favorites.dart';
 
@@ -26,6 +28,13 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _signup = false;
   bool _busy = false;
   String? _error;
+  String? _notice;
+
+  /// الإيميل اللي اتسجل ومستني تأكيد.
+  String? _pendingEmail;
+
+  /// إيميل محتاج إعادة إرسال رسالة التأكيد (بعد محاولة دخول قبل التأكيد).
+  String? _resendFor;
 
   @override
   void initState() {
@@ -69,20 +78,34 @@ class _AuthScreenState extends State<AuthScreen> {
 
     setState(() {
       _error = null;
+      _notice = null;
+      _resendFor = null;
       _busy = true;
     });
 
     try {
       if (_signup) {
-        await Api.instance.signUp(
+        final entered = await AuthExtra.signUp(
           name: name,
           phone: phone!,
           email: email,
           password: pass,
         );
+        if (!entered) {
+          // الحساب اتعمل بس محتاج تأكيد الإيميل قبل ما يشتغل.
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _pendingEmail = email;
+          });
+          return;
+        }
       } else {
-        await Api.instance.signIn(email, pass);
+        await AuthExtra.signIn(email, pass);
       }
+      // الجلسة اتخزنت في الملف، بنخلي Api يحمّلها ويقرا البروفايل.
+      await Api.instance.restore();
+      await Api.instance.loadProfile();
       if (!mounted) return;
       // مفضلة وعناوين الحساب اللي دخل دلوقتي، ومزامنتهم في الخلفية.
       await Favorites.instance.restore();
@@ -96,12 +119,72 @@ class _AuthScreenState extends State<AuthScreen> {
       setState(() {
         _busy = false;
         _error = arabicError(e);
+        if (e is ApiException && e.code == 'email_not_confirmed') {
+          _resendFor = email;
+        }
+      });
+    }
+  }
+
+  Future<void> _google() async {
+    setState(() {
+      _error = null;
+      _notice = null;
+      _busy = true;
+    });
+    try {
+      final enabled = await AuthExtra.googleEnabled();
+      if (!enabled) {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _error = 'الدخول بجوجل لسه مش متفعّل. كمّل بالإيميل دلوقتي.';
+        });
+        return;
+      }
+      // رابط الرجوع بعد جوجل: نفس صفحة التطبيق من غير أي باراميترات.
+      final here = '${Uri.base.origin}${Uri.base.path}';
+      final started = openAuthUrl(AuthExtra.googleAuthUrl(here));
+      if (!started && mounted) {
+        setState(() {
+          _busy = false;
+          _error = 'الدخول بجوجل شغال من نسخة المتصفح. افتح التطبيق من اللينك.';
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = arabicError(e);
+      });
+    }
+  }
+
+  Future<void> _resend(String email) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await AuthExtra.resendConfirmation(email);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _notice = 'بعتنالك رسالة التأكيد تاني على $email.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = arabicError(e);
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_pendingEmail != null) return _pendingScreen(_pendingEmail!);
     return Scaffold(
       appBar: AppBar(
         title: Text(_signup ? 'حساب جديد' : 'تسجيل الدخول'),
@@ -118,7 +201,21 @@ class _AuthScreenState extends State<AuthScreen> {
             _signup ? 'اعمل حساب جديد وابدأ تطلب.' : 'سجّل دخولك عشان تقدر تطلب.',
             style: const TextStyle(fontSize: 15, color: Colors.black54),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
+          _googleButton(),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(child: Divider(color: Colors.grey.shade300)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text('أو بالإيميل',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+              ),
+              Expanded(child: Divider(color: Colors.grey.shade300)),
+            ],
+          ),
+          const SizedBox(height: 14),
           if (_signup) ...[
             _label('الاسم'),
             TextField(
@@ -156,10 +253,23 @@ class _AuthScreenState extends State<AuthScreen> {
             },
             decoration: _decoration('••••••••'),
           ),
+          if (_notice != null) ...[
+            const SizedBox(height: 12),
+            Text(_notice!,
+                style: const TextStyle(color: Colors.green, fontSize: 13)),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 12),
             Text(_error!,
                 style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
+            if (_resendFor != null) ...[
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: _busy ? null : () => _resend(_resendFor!),
+                child: const Text('ابعتلي رسالة التأكيد تاني',
+                    style: TextStyle(color: _orange)),
+              ),
+            ],
           ],
           const SizedBox(height: 18),
           FilledButton(
@@ -181,6 +291,8 @@ class _AuthScreenState extends State<AuthScreen> {
                   : () => setState(() {
                         _signup = !_signup;
                         _error = null;
+                        _notice = null;
+                        _resendFor = null;
                       }),
               child: Text(
                 _signup ? 'عندك حساب بالفعل؟ سجّل دخول' : 'مفيش حساب؟ اعمل حساب',
@@ -192,6 +304,112 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
     );
   }
+
+  /// شاشة "افتح بريدك وأكد الحساب" بعد التسجيل.
+  Widget _pendingScreen(String email) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('تأكيد البريد'),
+        backgroundColor: _orange,
+        foregroundColor: Colors.white,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const SizedBox(height: 20),
+          const Text('📧', style: TextStyle(fontSize: 44)),
+          const SizedBox(height: 14),
+          Text(
+            'بعتنالك رسالة تأكيد على $email',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'افتح الرسالة واضغط على لينك التأكيد، وبعدها سجّل دخول. '
+            'لو مش لاقيها بص في مجلد الرسائل غير المرغوب فيها (Spam).',
+            style: TextStyle(fontSize: 14, color: Colors.black54),
+          ),
+          if (_notice != null) ...[
+            const SizedBox(height: 12),
+            Text(_notice!,
+                style: const TextStyle(color: Colors.green, fontSize: 13)),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(_error!,
+                style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
+          ],
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _busy ? null : () => _resend(email),
+            child: _busy
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white),
+                  )
+                : const Text('ابعتلي الرسالة تاني'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                      _pendingEmail = null;
+                      _signup = false;
+                      _error = null;
+                      _notice = null;
+                      _email.text = email;
+                    }),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              foregroundColor: _orange,
+              side: const BorderSide(color: _orange),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: const Text('أكدت؟ سجّل دخول'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _googleButton() => OutlinedButton(
+        onPressed: _busy ? null : _google,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(52),
+          backgroundColor: Colors.white,
+          side: BorderSide(color: Colors.grey.shade300),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'G',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF4285F4),
+              ),
+            ),
+            SizedBox(width: 10),
+            Text(
+              'الدخول بجوجل',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _label(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
