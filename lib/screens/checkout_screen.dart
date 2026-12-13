@@ -5,6 +5,7 @@ import '../api.dart';
 import '../delivery.dart';
 import '../location.dart';
 import '../models/cart.dart';
+import '../models/addresses.dart';
 import 'auth_screen.dart';
 import 'confirm_screen.dart';
 
@@ -27,6 +28,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   double? _lat;
   double? _lng;
+
+  /// العنوان المحفوظ اللي العميل اختاره، عشان نعرف لو الموقع اتغير بعده.
+  String? _selectedAddressId;
+
+  /// النص المكتوب والدبوس مش من نفس المكان (نص عنوان محفوظ + دبوس الجهاز،
+  /// أو عنوان محفوظ من غير دبوس). الطلب بيقف لحد ما العميل يختار واحد.
+  bool _pinTextMismatch = false;
+
+  /// العنوان المحفوظ اللي النص بتاعه هو المكتوب، عشان نقدر نرجّع دبوسه.
+  String? _mismatchAddressId;
 
   /// سعر التوصيل اللي السيرفر رجّعه (أرخص مندوب متاح أو السعر القياسي).
   double? _quoteFee;
@@ -94,14 +105,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _loadAddress();
     // بنطلب إذن الموقع أول ما صفحة الطلب تفتح، عشان رسوم التوصيل
     // تتحسب من مكانه الحقيقي من الأول.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _locate());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // لو العميل عنده عنوان افتراضي متحفظ معاه مكان الدبوس، بنستخدمه هو
+      // بدل ما نطلب موقع الجهاز على طول.
+      final fallback = Addresses.instance.defaultAddress;
+      if (fallback != null && fallback.hasLocation) return;
+      _locate();
+    });
   }
 
   Future<void> _loadAddress() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_addressKey) ?? '';
     if (!mounted) return;
-    setState(() => _address.text = saved);
+    setState(() {
+      if (saved.isNotEmpty) {
+        _address.text = saved;
+        return;
+      }
+      // لو مفيش عنوان محفوظ من آخر طلب، بنبدأ بعنوان العميل الافتراضي
+      // ومعاه مكان الدبوس بتاعه.
+      final fallback = Addresses.instance.defaultAddress;
+      if (fallback == null) return;
+      _address.text = fallback.text;
+      _selectedAddressId = fallback.id;
+      _lat = fallback.lat;
+      _lng = fallback.lng;
+    });
+    await _refreshQuote();
   }
 
   @override
@@ -133,7 +164,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _locating = false;
       _lat = pos.latitude;
       _lng = pos.longitude;
-      _locationNote = null;
+      // لو العميل كان مختار عنوان محفوظ، الموقع الجديد ممكن يكون مش مطابق
+      // لنصه، فبنشيل الاختيار ونقول له يراجع العنوان.
+      _locationNote = _selectedAddressId == null
+          ? null
+          : 'الموقع اتحدد من جهازك، وممكن يكون مختلف عن العنوان المحفوظ اللي اخترته. هنسألك تأكد أي واحد فيهم قبل ما الطلب يتم.';
+      if (_selectedAddressId != null) {
+        _pinTextMismatch = true;
+        _mismatchAddressId = _selectedAddressId;
+      }
+      _selectedAddressId = null;
     });
     await _refreshQuote();
   }
@@ -190,6 +230,69 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
   }
 
+  /// النص والدبوس مش متطابقين: بنوقف الطلب ونسأل العميل يختار.
+  /// إما نرجّع إحداثيات العنوان المحفوظ، أو يفضل على موقع الجهاز ويأكد
+  /// إن النص المكتوب مطابق للمكان الجديد.
+  Future<bool> _resolveAddressMismatch() async {
+    final saved = _mismatchAddressId == null
+        ? null
+        : Addresses.instance.byId(_mismatchAddressId!);
+    final canRestorePin = saved != null && saved.hasLocation;
+    final choice = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('العنوان والدبوس مش متطابقين'),
+        content: Text(
+          canRestorePin
+              ? 'النص المكتوب هو "${saved.label}"، والدبوس اتحط من موقع جهازك. '
+                  'اختر واحد منهم عشان الطلب يتم بعنوان ودبوس من نفس المكان.'
+              : 'العنوان المكتوب محفوظ من غير دبوس، والدبوس الحالي من موقع جهازك. '
+                  'تأكد إن النص المكتوب هو نفس المكان اللي الدبوس عليه.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'cancel'),
+            child: const Text('رجوع'),
+          ),
+          if (canRestorePin)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'saved'),
+              child: Text('استخدم دبوس "${saved.label}"'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'here'),
+            child: const Text('الموقع الحالي صح والعنوان مطابق'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return false;
+    if (choice == 'saved' && saved != null && saved.hasLocation) {
+      setState(() {
+        _selectedAddressId = saved.id;
+        _address.text = saved.text;
+        _lat = saved.lat;
+        _lng = saved.lng;
+        _pinTextMismatch = false;
+        _mismatchAddressId = null;
+        _locationNote = null;
+      });
+      await _refreshQuote();
+      return mounted;
+    }
+    if (choice == 'here') {
+      setState(() {
+        _pinTextMismatch = false;
+        _mismatchAddressId = null;
+        _selectedAddressId = null;
+        _locationNote = null;
+      });
+      return true;
+    }
+    return false;
+  }
+
   Future<void> _submit() async {
     final cart = Cart.instance;
     final address = _address.text.trim();
@@ -206,6 +309,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (cart.isEmpty) {
       setState(() => _error = 'السلة فاضية.');
       return;
+    }
+    // الطلب مينفعش يخرج بنص عنوان ودبوس من مكانين مختلفين: لازم العميل
+    // يختار واحد منهم الأول.
+    if (_pinTextMismatch) {
+      final resolved = await _resolveAddressMismatch();
+      if (!resolved) {
+        setState(() => _error = 'الطلب متوقف لحد ما تحدد العنوان والدبوس.');
+        return;
+      }
+      if (!mounted) return;
     }
 
     setState(() {
@@ -399,6 +512,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   style: const TextStyle(
                       fontSize: 15, fontWeight: FontWeight.bold)),
               const SizedBox(height: 14),
+              if (Addresses.instance.count > 0) _savedAddressPicker(),
               _label('عنوان التوصيل'),
               TextField(
                 controller: _address,
@@ -587,6 +701,78 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// اختيار عنوان محفوظ بيحدّث نص العنوان ومكان الدبوس مع بعض.
+  Future<void> _selectSavedAddress(SavedAddress address) async {
+    setState(() {
+      _address.text = address.text;
+      _selectedAddressId = address.id;
+      _lat = address.lat;
+      _lng = address.lng;
+      _pinTextMismatch = !address.hasLocation;
+      _mismatchAddressId = address.hasLocation ? null : address.id;
+      _locationNote = address.hasLocation
+          ? null
+          : 'العنوان ده محفوظ من غير مكان دبوس. اضغط "استخدم موقعي الحالي" عشان رسوم التوصيل تتحسب من مكانك، وبعدها أكد العنوان قبل الطلب.';
+    });
+    await _refreshQuote();
+  }
+
+  /// العناوين المحفوظة: الضغط على عنوان بيملا خانة العنوان ومكان الدبوس.
+  /// مسار الطلب نفسه (place_order والتأكيد) مش بيتغير.
+  Widget _savedAddressPicker() {
+    return ListenableBuilder(
+      listenable: Addresses.instance,
+      builder: (context, _) {
+        final items = Addresses.instance.all;
+        if (items.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _label('عناوينك المحفوظة'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final address in items)
+                  ChoiceChip(
+                    selected: address.id == _selectedAddressId,
+                    avatar: Icon(
+                      address.isDefault
+                          ? Icons.star
+                          : Icons.location_on_outlined,
+                      size: 18,
+                      color: _orange,
+                    ),
+                    label: Text(address.label),
+                    backgroundColor: Colors.white,
+                    selectedColor: const Color(0xFFFFF1E5),
+                    labelStyle: TextStyle(
+                      color: address.id == _selectedAddressId
+                          ? _orange
+                          : Colors.black87,
+                      fontWeight: address.id == _selectedAddressId
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: address.id == _selectedAddressId
+                            ? _orange
+                            : Colors.grey.shade300,
+                      ),
+                    ),
+                    onSelected: (_) => _selectSavedAddress(address),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+          ],
+        );
+      },
     );
   }
 
