@@ -6,6 +6,7 @@ import '../data/home_mock_data.dart';
 import '../models/cart.dart';
 import '../models/favorites.dart';
 import '../models/home_store.dart';
+import '../search.dart';
 import 'cart_screen.dart';
 import 'auth_screen.dart';
 import 'favorites_screen.dart';
@@ -76,14 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  String _normalizeArabic(String input) {
-    return input
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp('[أإآ]'), 'ا')
-        .replaceAll('ى', 'ي')
-        .replaceAll('ة', 'ه');
-  }
+  String _normalizeArabic(String input) => normalizeArabic(input);
 
   bool _matchesSearch(HomeStore store, String normalizedQuery) {
     if (normalizedQuery.isEmpty) return true;
