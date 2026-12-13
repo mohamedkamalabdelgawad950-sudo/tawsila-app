@@ -553,6 +553,24 @@ class Api {
     ];
   }
 
+  // ---------- PUSH ----------
+  /// المفتاح العام لمفاتيح VAPID بتاعة المشروع (الخاص محفوظ في الدالة على السيرفر).
+  static const String vapidPublicKey =
+      'BEcPfKsVlKrN8Y41R0pTwZ2atE1dLLCqtFhllUog4DDu2ZeYTPqKXJ0XIm02MJrpC3ncfSu4KzEfommJJuM9z5Q';
+
+  /// بنحفظ اشتراك الإشعارات بتاع الجهاز ده لصاحب الحساب الحالي.
+  Future<void> savePushSubscription(Map<String, String> sub) async {
+    final uid = userId;
+    if (uid == null || uid.isEmpty) return;
+    await _send('POST', '/rest/v1/push_subscriptions', auth: true, body: {
+      'user_id': uid,
+      'role': 'customer',
+      'endpoint': sub['endpoint'],
+      'p256dh': sub['p256dh'],
+      'auth': sub['auth'],
+    });
+  }
+
   // ---------- المفضلة ----------
   // جدول `favorites`: صف لكل (مستخدم، متجر) أو (مستخدم، متجر، صنف).
   // store_id بيرجع لـstores(id) وproduct_id بيرجع لـmenu_items(id)،
