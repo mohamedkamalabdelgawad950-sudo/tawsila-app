@@ -457,6 +457,24 @@ class Api {
     throw ApiException('رد غير متوقع من السيرفر', code: 'bad_response');
   }
 
+  /// بيتحقق من كود الكوبون على السيرفر وبيرجّع الخصم اللي هيتطبق.
+  /// الخصم النهائي بيتحسب في place_order، دي للعرض بس.
+  Future<Map<String, dynamic>> couponPreview({
+    required String storeId,
+    required String code,
+    required num subtotal,
+  }) async {
+    final data = await _send('POST', '/rest/v1/rpc/coupon_preview',
+        body: {
+          'p_store_id': storeId,
+          'p_code': code,
+          'p_subtotal': subtotal,
+        },
+        auth: true);
+    if (data is Map) return data.cast<String, dynamic>();
+    throw ApiException('رد غير متوقع من السيرفر', code: 'bad_response');
+  }
+
   Future<Map<String, dynamic>> placeOrder({
     required String storeId,
     required String address,
@@ -465,6 +483,7 @@ class Api {
     double? lat,
     double? lng,
     num? quotedFee,
+    String? coupon,
   }) async {
     final data = await _send('POST', '/rest/v1/rpc/place_order',
         body: {
@@ -475,6 +494,9 @@ class Api {
           'p_lat': lat,
           'p_lng': lng,
           'p_quoted_fee': quotedFee,
+          'p_coupon': (coupon == null || coupon.trim().isEmpty)
+              ? null
+              : coupon.trim(),
         },
         auth: true);
     final Map<String, dynamic> row;
