@@ -6,6 +6,7 @@ import '../auth_extra.dart';
 import '../auth_nav.dart';
 import '../models/addresses.dart';
 import '../models/favorites.dart';
+import '../referral.dart';
 
 class AuthScreen extends StatefulWidget {
   /// رقم الموبايل اللي العميل كتبه في صفحة الطلب، عشان ميكتبهوش تاني.
@@ -24,6 +25,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _phone = TextEditingController();
   final _email = TextEditingController();
   final _pass = TextEditingController();
+  final _referral = TextEditingController();
 
   bool _signup = false;
   bool _busy = false;
@@ -48,6 +50,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _phone.dispose();
     _email.dispose();
     _pass.dispose();
+    _referral.dispose();
     super.dispose();
   }
 
@@ -84,14 +87,25 @@ class _AuthScreenState extends State<AuthScreen> {
     });
 
     try {
+      final typedCode = Referral.normalize(_referral.text);
       if (_signup) {
-        final entered = await AuthExtra.signUp(
+        final result = await AuthExtra.signUp(
           name: name,
           phone: phone!,
           email: email,
           password: pass,
         );
-        if (!entered) {
+        // الكود بيتحفظ بس لو ده تسجيل جديد فعلًا وبإشارة موثوقة، ومربوط
+        // بالـuid اللي رجع. حساب موجود بنفس الإيميل: مفيش حفظ خالص.
+        if (typedCode.isNotEmpty) {
+          await Referral.rememberForNewSignup(
+            code: typedCode,
+            isNewUser: result.isNewUser,
+            signalKnown: result.signalKnown,
+            userId: result.userId,
+          );
+        }
+        if (!result.hasSession) {
           // الحساب اتعمل بس محتاج تأكيد الإيميل قبل ما يشتغل.
           if (!mounted) return;
           setState(() {
@@ -106,6 +120,8 @@ class _AuthScreenState extends State<AuthScreen> {
       // الجلسة اتخزنت في الملف، بنخلي Api يحمّلها ويقرا البروفايل.
       await Api.instance.restore();
       await Api.instance.loadProfile();
+      // لو فيه كود إحالة معلّق لنفس الحساب ده، بيتسجل دلوقتي.
+      await Referral.applyPending();
       if (!mounted) return;
       // مفضلة وعناوين الحساب اللي دخل دلوقتي، ومزامنتهم في الخلفية.
       await Favorites.instance.restore();
@@ -253,6 +269,16 @@ class _AuthScreenState extends State<AuthScreen> {
             },
             decoration: _decoration('••••••••'),
           ),
+          if (_signup) ...[
+            const SizedBox(height: 14),
+            _label('كود إحالة (اختياري)'),
+            TextField(
+              controller: _referral,
+              textCapitalization: TextCapitalization.characters,
+              textDirection: TextDirection.ltr,
+              decoration: _decoration('مثال: A1B2C3D4'),
+            ),
+          ],
           if (_notice != null) ...[
             const SizedBox(height: 12),
             Text(_notice!,
