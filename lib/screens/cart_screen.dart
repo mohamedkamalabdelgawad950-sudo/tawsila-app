@@ -129,6 +129,14 @@ class CartScreen extends StatelessWidget {
                 Text(line.name,
                     style: const TextStyle(
                         fontSize: 14, fontWeight: FontWeight.w600)),
+                if (line.optionsLabel.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      line.optionsLabel,
+                      style: const TextStyle(fontSize: 12, color: _orange),
+                    ),
+                  ),
                 const SizedBox(height: 2),
                 Text(
                   '${money(line.price)} × ${line.qty} = ${money(line.total)} ج.م',
@@ -140,7 +148,7 @@ class CartScreen extends StatelessWidget {
           _stepper(line),
           IconButton(
             tooltip: 'شيل من السلة',
-            onPressed: () => Cart.instance.remove(line.name),
+            onPressed: () => Cart.instance.remove(line.key),
             icon: const Icon(Icons.close, size: 18, color: Colors.grey),
           ),
         ],
@@ -161,7 +169,7 @@ class CartScreen extends StatelessWidget {
           IconButton(
             visualDensity: VisualDensity.compact,
             onPressed: () =>
-                Cart.instance.setQty(line.name, line.qty - 1),
+                Cart.instance.setQty(line.key, line.qty - 1),
             icon: const Icon(Icons.remove, size: 16, color: _orange),
           ),
           Text('${line.qty}',
@@ -170,7 +178,7 @@ class CartScreen extends StatelessWidget {
           IconButton(
             visualDensity: VisualDensity.compact,
             onPressed: () =>
-                Cart.instance.setQty(line.name, line.qty + 1),
+                Cart.instance.setQty(line.key, line.qty + 1),
             icon: const Icon(Icons.add, size: 16, color: _orange),
           ),
         ],
