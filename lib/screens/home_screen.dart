@@ -10,6 +10,7 @@ import 'cart_screen.dart';
 import 'auth_screen.dart';
 import 'favorites_screen.dart';
 import 'profile_screen.dart';
+import '../push.dart';
 import 'my_orders_screen.dart';
 import 'store_screen.dart';
 import 'widgets/search_bar_widget.dart';
@@ -38,6 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     loadStores();
+    _setupPush();
     // مفضلة الحساب من السيرفر، من غير ما نعطّل فتح الرئيسية.
     unawaited(Favorites.instance.syncWithAccount());
   }
@@ -136,12 +138,29 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openProfile() {
+  /// تسجيل إشعارات الطلبات مرة واحدة: بنطلب إذن المتصفح ونحفظ الاشتراك
+  /// عشان العميل يعرف لما طلبه يتقبل أو يبقى في الطريق أو يوصل.
+  Future<void> _setupPush() async {
+    try {
+      if (!Api.instance.isLoggedIn) return;
+      final sub = await registerPushSubscription(Api.vapidPublicKey);
+      if (sub == null) return;
+      await Api.instance.savePushSubscription(sub);
+    } catch (_) {
+      // الإشعارات مش حرجة، لو فشلت مبنوقفش التطبيق.
+    }
+  }
+
+  Future<void> _openProfile() async {
     if (!Api.instance.isLoggedIn) {
-      Navigator.push(
+      await Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const AuthScreen()),
       );
+      // بعد الدخول بنسجل إشعارات الطلبات للحساب الجديد.
+      await _setupPush();
+      if (!mounted) return;
+      setState(() {});
       return;
     }
     Navigator.push(
