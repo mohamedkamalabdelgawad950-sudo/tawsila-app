@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../api.dart';
+import '../models/addresses.dart';
 import '../models/favorites.dart';
+import 'addresses_screen.dart';
 import 'auth_screen.dart';
 
 /// إصدار التطبيق اللي بيظهر في الإعدادات (مطابق لـpubspec: 1.0.0+1).
@@ -268,6 +270,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 leading: const Icon(Icons.alternate_email),
                 title: const Text('البريد الإلكتروني'),
                 subtitle: Text(email.isEmpty ? '—' : email),
+              ),
+              ListTile(
+                leading: const Icon(Icons.location_on_outlined),
+                title: const Text('العناوين المحفوظة'),
+                subtitle: ListenableBuilder(
+                  listenable: Addresses.instance,
+                  builder: (context, _) {
+                    final count = Addresses.instance.count;
+                    return Text(count == 0
+                        ? 'احفظ عنوانك واختاره بضغطة وقت الطلب'
+                        : '$count عنوان محفوظ');
+                  },
+                ),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AddressesScreen()),
+                ),
               ),
               ListTile(
                 leading: const Icon(Icons.info_outline),
