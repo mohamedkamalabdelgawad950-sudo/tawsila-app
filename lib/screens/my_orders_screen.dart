@@ -278,29 +278,15 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
   }
 
   Future<void> _cancel() async {
-    final ok = await showDialog<bool>(
+    // بنسأل السبب قبل الإلغاء، والسيرفر بياخده مع الطلب.
+    final reason = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('إلغاء الطلب؟'),
-        content: const Text(
-          'ينفع تلغي طول ما المندوب لسه ماستلمش الطلب. متأكد؟',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('رجوع'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('إلغاء الطلب'),
-          ),
-        ],
-      ),
+      builder: (ctx) => const _CancelOrderDialog(),
     );
-    if (ok != true) return;
+    if (reason == null) return;
     setState(() => _busy = true);
     try {
-      await Api.instance.cancelOrder('${_order['id']}');
+      await Api.instance.cancelOrder('${_order['id']}', reason: reason);
       await _refresh();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -312,7 +298,7 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(tooLate
-              ? 'المتجر استلم الطلب خلاص، مش هينفع يتلغي من التطبيق. كلم المتجر.'
+              ? 'المتجر قبل طلبك خلاص، فمش هينفع يتلغي من التطبيق.'
               : arabicError(e)),
         ),
       );
@@ -426,8 +412,34 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
             const Text('مفيش خطوات مسجلة للطلب ده.',
                 style: TextStyle(color: Colors.black45)),
           const SizedBox(height: 24),
-          if (_status == 'new' ||
-              (_status == 'prep' && _order['taken_at'] == null))
+          if (_status == 'prep' || _status == 'way')
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF4E8),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.info_outline, size: 18, color: _orange),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'المتجر قبل طلبك، ومش هينفع يتلغي من التطبيق. '
+                      'لو محتاج تعدّل حاجة كلم المتجر وهو بيحضّر الطلب.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: Colors.brown.shade700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 24),
+          if (_status == 'new')
             OutlinedButton.icon(
               onPressed: _busy ? null : _cancel,
               style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade600),
@@ -442,6 +454,92 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// نافذة سبب الإلغاء: سبب جاهز أو كتابة سبب، وبترجّع النص أو null.
+class _CancelOrderDialog extends StatefulWidget {
+  const _CancelOrderDialog();
+
+  @override
+  State<_CancelOrderDialog> createState() => _CancelOrderDialogState();
+}
+
+class _CancelOrderDialogState extends State<_CancelOrderDialog> {
+  static const List<String> _reasons = [
+    'غيرت رأيي',
+    'طلبت بالغلط',
+    'التأخير طويل',
+    'مش محتاج الطلب دلوقتي',
+  ];
+
+  String? _picked;
+  final TextEditingController _other = TextEditingController();
+
+  @override
+  void dispose() {
+    _other.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = (_picked == 'سبب تاني')
+        ? _other.text.trim()
+        : (_picked ?? '');
+    Navigator.pop(context, text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('إلغاء الطلب'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'الإلغاء متاح لحد ما المتجر يقبل الطلب بس. ليه بتلغي؟',
+              style: TextStyle(fontSize: 13, color: Colors.black54),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final reason in [..._reasons, 'سبب تاني'])
+                  ChoiceChip(
+                    label: Text(reason, style: const TextStyle(fontSize: 12.5)),
+                    selected: _picked == reason,
+                    onSelected: (_) => setState(() => _picked = reason),
+                  ),
+              ],
+            ),
+            if (_picked == 'سبب تاني') ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _other,
+                maxLength: 120,
+                decoration: const InputDecoration(
+                  labelText: 'اكتب السبب',
+                  counterText: '',
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('رجوع'),
+        ),
+        FilledButton(
+          onPressed: _picked == null ? null : _submit,
+          child: const Text('إلغاء الطلب'),
+        ),
+      ],
     );
   }
 }
