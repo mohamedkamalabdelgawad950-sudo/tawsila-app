@@ -3,6 +3,7 @@ import '../api.dart';
 import '../delivery.dart';
 
 class PlacedOrder {
+  final String orderId;
   final String storeName;
   final String orderNumber;
   final String address;
@@ -19,27 +20,74 @@ class PlacedOrder {
     required this.payment,
     required this.total,
     required this.itemCount,
+    this.orderId = '',
     this.distanceKm,
     this.feeFromDistance = false,
   });
 }
 
-class ConfirmScreen extends StatelessWidget {
+class ConfirmScreen extends StatefulWidget {
   final PlacedOrder order;
 
   const ConfirmScreen({super.key, required this.order});
 
+  @override
+  State<ConfirmScreen> createState() => _ConfirmScreenState();
+}
+
+class _ConfirmScreenState extends State<ConfirmScreen> {
   static const Color _orange = Color(0xFFFF6B00);
+
+  String _code = '';
+  bool _loadingCode = true;
+  String? _codeError;
+
+  PlacedOrder get order => widget.order;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCode();
+  }
+
+  Future<void> _loadCode() async {
+    if (order.orderId.isEmpty) {
+      setState(() {
+        _loadingCode = false;
+        _codeError = 'مش لاقيين رقم الطلب.';
+      });
+      return;
+    }
+    setState(() {
+      _loadingCode = true;
+      _codeError = null;
+    });
+    try {
+      final code = await Api.instance.deliveryCode(order.orderId);
+      if (!mounted) return;
+      setState(() {
+        _code = code;
+        _loadingCode = false;
+        _codeError = code.isEmpty ? 'الكود مش جاهز دلوقتي.' : null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadingCode = false;
+        _codeError = arabicError(e);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              const SizedBox(height: 8),
               Container(
                 width: 84,
                 height: 84,
@@ -78,7 +126,9 @@ class ConfirmScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 14),
+              _codeCard(),
+              const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -112,9 +162,90 @@ class ConfirmScreen extends StatelessWidget {
                 },
                 child: const Text('رجوع للرئيسية'),
               ),
+              const SizedBox(height: 8),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// كود التسليم: العميل بس اللي بيشوفه، والمندوب لازم يسمعه منه عشان يقفل
+  /// الطلب. التطبيق مش بيبعته للمندوب ولا للتاجر.
+  Widget _codeCard() {
+    if (_loadingCode) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFFFD9B8)),
+        ),
+        child: const Row(
+          children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 10),
+            Text('بنجهز كود التسليم…',
+                style: TextStyle(fontSize: 13, color: Colors.black54)),
+          ],
+        ),
+      );
+    }
+    if (_code.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.grey.shade300),
+        ),
+        child: Column(
+          children: [
+            Text(_codeError ?? 'مقدرناش نجيب كود التسليم دلوقتي.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: Colors.black54)),
+            const SizedBox(height: 8),
+            TextButton(onPressed: _loadCode, child: const Text('جرب تاني')),
+          ],
+        ),
+      );
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFFFD9B8)),
+      ),
+      child: Column(
+        children: [
+          const Text('كود التسليم',
+              style: TextStyle(fontSize: 13, color: Colors.black54)),
+          const SizedBox(height: 6),
+          Text(
+            _code,
+            textDirection: TextDirection.ltr,
+            style: const TextStyle(
+              fontSize: 34,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 10,
+              color: _orange,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'قول الكود ده للمندوب لما يوصلك. من غيره الطلب مش بيتقفل.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: Colors.black54),
+          ),
+        ],
       ),
     );
   }
