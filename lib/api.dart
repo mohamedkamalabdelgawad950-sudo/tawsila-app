@@ -197,6 +197,9 @@ class Api {
               .patch(uri, headers: headers, body: payload)
               .timeout(_timeout);
           break;
+        case 'DELETE':
+          res = await http.delete(uri, headers: headers).timeout(_timeout);
+          break;
         default:
           throw ArgumentError('method $method');
       }
@@ -410,7 +413,7 @@ class Api {
 
   Future<List<Map<String, dynamic>>> fetchMenu(String storeId) async {
     final rows = await _send('GET', '/rest/v1/menu_items', query: {
-      'select': 'name,description,price,category,available,image_url',
+      'select': 'id,name,description,price,category,available,image_url',
       'store_id': 'eq.$storeId',
       'available': 'eq.true',
       'order': 'created_at.asc',
@@ -531,6 +534,53 @@ class Api {
       for (final row in data)
         if (row is Map) Map<String, dynamic>.from(row),
     ];
+  }
+
+  // ---------- المفضلة ----------
+  // جدول `favorites`: صف لكل (مستخدم، متجر) أو (مستخدم، متجر، صنف).
+  // store_id بيرجع لـstores(id) وproduct_id بيرجع لـmenu_items(id)،
+  // وproduct_id فاضي معناه إن المحفوظ هو المتجر نفسه.
+
+  /// أعمدة المتجر اللي شاشة المفضلة وشاشة المتجر محتاجينها.
+  static const String _storeColumns =
+      'id,name,category,emoji,rating,delivery_fee,delivery_min_minutes,'
+      'delivery_max_minutes,latitude,longitude';
+
+  /// مفضلة الحساب، ومعاها المتجر والصنف عشان الشاشة تعرضهم من غير طلبات زيادة.
+  Future<List<Map<String, dynamic>>> fetchFavorites() async {
+    final data = await _send('GET', '/rest/v1/favorites', auth: true, query: {
+      'select': 'id,store_id,product_id,created_at,'
+          'stores($_storeColumns),'
+          'menu_items(id,name,price,image_url)',
+      'order': 'created_at.desc',
+    });
+    if (data is! List) return const [];
+    return [
+      for (final row in data)
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
+
+  /// حفظ متجر (من غير productId) أو صنف (بـproductId).
+  Future<void> addFavorite({required String storeId, String? productId}) async {
+    await _send('POST', '/rest/v1/favorites', auth: true, body: {
+      'store_id': storeId,
+      'product_id': productId,
+    });
+  }
+
+  /// شيل متجر (من غير productId) أو صنف (بـproductId) من المفضلة.
+  Future<void> removeFavorite({
+    required String storeId,
+    String? productId,
+  }) async {
+    final query = <String, String>{'store_id': 'eq.$storeId'};
+    if (productId == null || productId.isEmpty) {
+      query['product_id'] = 'is.null';
+    } else {
+      query['product_id'] = 'eq.$productId';
+    }
+    await _send('DELETE', '/rest/v1/favorites', auth: true, query: query);
   }
 }
 
