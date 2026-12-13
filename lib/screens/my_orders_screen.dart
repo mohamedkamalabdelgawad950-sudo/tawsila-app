@@ -279,7 +279,7 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
     final steps = _steps;
     return Scaffold(
       appBar: AppBar(
-        title: Text('طلب #${_order['order_number'] ?? ''}'),
+        title: Text('طلب رقم ${_order['order_number'] ?? ''}'),
         backgroundColor: _orange,
         foregroundColor: Colors.white,
         actions: [
