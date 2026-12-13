@@ -37,8 +37,37 @@ ReorderPlan planReorder({
       missing.add(old.name);
       continue;
     }
+    // لازم نحافظ على الحجم والإضافات، وإلا الصنف هيرجع بسعر الأساس.
+    var variant = old.variant;
+    if (variant != null) {
+      final still = current.variants.any((v) => v.name == variant);
+      if (!still) {
+        // الحجم اللي كان مطلوب مش موجود في المنيو الحالي
+        missing.add('${old.name} (${old.variant})');
+        continue;
+      }
+    }
+    final addons = <String>[];
+    var addonGone = false;
+    for (final a in old.addons) {
+      if (current.addons.any((o) => o.name == a)) {
+        addons.add(a);
+      } else {
+        addonGone = true;
+      }
+    }
+    if (addonGone) {
+      missing.add('${old.name} (${old.addons.join(' + ')})');
+      continue;
+    }
     lines.add(
-      CartLine(name: current.name, price: current.price, qty: old.qty),
+      CartLine(
+        name: current.name,
+        price: current.unitPrice(variant: variant, addons: addons),
+        qty: old.qty,
+        variant: variant,
+        addons: addons,
+      ),
     );
   }
   return ReorderPlan(lines: lines, missing: missing);
