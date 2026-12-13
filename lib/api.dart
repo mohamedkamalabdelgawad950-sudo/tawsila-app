@@ -69,7 +69,7 @@ String arabicError(Object error) {
       case 'not_authenticated':
         return 'لازم تسجل دخول تاني عشان تكمل الطلب.';
     }
-    return 'حصلت مشكلة: $msg';
+    return 'حصلت مشكلة مؤقتة. جرب تاني بعد شوية.';
   }
   return 'مفيش اتصال بالسيرفر. اتأكد من النت وجرب تاني.';
 }
@@ -293,14 +293,25 @@ class Api {
       await signOut();
       throw ApiException('session_expired', code: 'session_expired');
     }
-    try {
-      final data = await _send('POST', '/auth/v1/token',
-          query: {'grant_type': 'refresh_token'},
-          body: {'refresh_token': s.refreshToken});
-      await _storeSession(data);
-    } catch (_) {
-      await signOut();
-      throw ApiException('session_expired', code: 'session_expired');
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final data = await _send('POST', '/auth/v1/token',
+            query: {'grant_type': 'refresh_token'},
+            body: {'refresh_token': s.refreshToken});
+        await _storeSession(data);
+        return;
+      } on ApiException catch (e) {
+        // الشبكة قطعت أو السيرفر وقع: بنجرب تاني من غير ما نطرد العميل برة.
+        final retryable = e.code == 'timeout' ||
+            (e.status != null && e.status! >= 500);
+        if (retryable && attempt == 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 700));
+          continue;
+        }
+        if (retryable) throw e;
+        await signOut();
+        throw ApiException('session_expired', code: 'session_expired');
+      }
     }
   }
 
@@ -400,12 +411,24 @@ class Api {
   }
 
   /// أسماء الأصناف المتاحة لكل متجر (للنمرو والبحث).
+  /// بنقراها على صفحات، عشان البحث ميضيعش أصناف لما المنيو يكبر.
   Future<Map<String, List<String>>> fetchMenuNames() async {
-    final rows = await _send('GET', '/rest/v1/menu_items', query: {
-      'select': 'store_id,name',
-      'available': 'eq.true',
-      'order': 'created_at.asc',
-    }) as List;
+    const pageSize = 1000;
+    final rows = <dynamic>[];
+    var offset = 0;
+    while (true) {
+      final page = await _send('GET', '/rest/v1/menu_items', query: {
+        'select': 'store_id,name',
+        'available': 'eq.true',
+        'order': 'created_at.asc,id.asc',
+        'limit': '$pageSize',
+        'offset': '$offset',
+      }) as List;
+      rows.addAll(page);
+      if (page.length < pageSize) break;
+      offset += pageSize;
+      if (offset > 50000) break; // حماية من أي لوب لا نهائي
+    }
     final out = <String, List<String>>{};
     for (final r in rows.cast<Map<String, dynamic>>()) {
       final id = '${r['store_id'] ?? ''}';
@@ -416,7 +439,34 @@ class Api {
     return out;
   }
 
-  Future<List<Map<String, dynamic>>> fetchMenu(String storeId) async {
+  /// كاش قصير للمنيو: فتح المتجر تاني مش بيعمل نفس الطلبات من الأول.
+  static final Map<String, ({DateTime at, List<Map<String, dynamic>> items})>
+      _menuCache = {};
+  static const Duration _menuCacheTtl = Duration(minutes: 3);
+
+  Future<List<Map<String, dynamic>>> fetchMenu(String storeId,
+      {bool force = false}) async {
+    final hit = _menuCache[storeId];
+    if (!force &&
+        hit != null &&
+        DateTime.now().difference(hit.at) < _menuCacheTtl) {
+      return hit.items;
+    }
+    final items = await _fetchMenuFromServer(storeId);
+    _menuCache[storeId] = (at: DateTime.now(), items: items);
+    return items;
+  }
+
+  /// بيتنادى بعد أي تعديل في المنيو من صاحب المتجر أو لما نطلب تحديث.
+  static void clearMenuCache([String? storeId]) {
+    if (storeId == null) {
+      _menuCache.clear();
+    } else {
+      _menuCache.remove(storeId);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchMenuFromServer(String storeId) async {
     final rows = await _send('GET', '/rest/v1/menu_items', query: {
       'select': 'id,name,description,price,category,available,image_url',
       'store_id': 'eq.$storeId',
@@ -519,6 +569,8 @@ class Api {
     double? lng,
     num? quotedFee,
     String? coupon,
+    String? requestId,
+    String? phone,
   }) async {
     final data = await _send('POST', '/rest/v1/rpc/place_order',
         body: {
@@ -532,6 +584,12 @@ class Api {
           'p_coupon': (coupon == null || coupon.trim().isEmpty)
               ? null
               : coupon.trim(),
+          'p_request_id': (requestId == null || requestId.trim().isEmpty)
+              ? null
+              : requestId.trim(),
+          'p_phone': (phone == null || phone.trim().isEmpty)
+              ? null
+              : phone.trim(),
         },
         auth: true);
     final Map<String, dynamic> row;
@@ -598,12 +656,16 @@ class Api {
   }
 
   /// طلبات العميل من الأحدث للأقدم، ومعاها خطوات كل طلب.
-  Future<List<Map<String, dynamic>>> myOrders() async {
+  Future<List<Map<String, dynamic>>> myOrders({
+    int limit = 20,
+    int offset = 0,
+  }) async {
     final data = await _send('GET', '/rest/v1/orders', auth: true, query: {
       'select': 'id,order_number,store_id,store_name,total,delivery_fee,'
-          'status,created_at,items,order_events(status,happened_at)',
+          'status,created_at,taken_at,items,order_events(status,happened_at)',
       'order': 'created_at.desc',
-      'limit': '30',
+      'limit': '$limit',
+      'offset': '$offset',
     });
     if (data is! List) return const [];
     return [
@@ -621,13 +683,17 @@ class Api {
   Future<void> savePushSubscription(Map<String, String> sub) async {
     final uid = userId;
     if (uid == null || uid.isEmpty) return;
-    await _send('POST', '/rest/v1/push_subscriptions', auth: true, body: {
-      'user_id': uid,
-      'role': 'customer',
-      'endpoint': sub['endpoint'],
-      'p256dh': sub['p256dh'],
-      'auth': sub['auth'],
-    });
+    try {
+      await _send('POST', '/rest/v1/push_subscriptions', auth: true, body: {
+        'user_id': uid,
+        'role': 'customer',
+        'endpoint': sub['endpoint'],
+        'p256dh': sub['p256dh'],
+        'auth': sub['auth'],
+      });
+    } catch (_) {
+      // الجهاز ده متسجل قبل كده: السيرفر بيرفض التكرار، وده مش خطأ.
+    }
   }
 
   // ---------- المفضلة ----------
