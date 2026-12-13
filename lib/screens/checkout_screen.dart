@@ -41,6 +41,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   /// سعر التوصيل اللي السيرفر رجّعه (أرخص مندوب متاح أو السعر القياسي).
   double? _quoteFee;
+
+  /// الكوبون: الكود اللي العميل كتبه، والخصم اللي السيرفر رجّعه.
+  final TextEditingController _coupon = TextEditingController();
+  double _discount = 0;
+  String? _couponApplied;
+  String? _couponError;
+  bool _couponBusy = false;
   String _quoteSource = '';
   bool _locating = false;
   String? _locationNote;
@@ -139,6 +146,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void dispose() {
     _address.dispose();
     _phone.dispose();
+    _coupon.dispose();
     super.dispose();
   }
 
@@ -293,6 +301,76 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return false;
   }
 
+  /// بيتحقق من الكوبون على السيرفر ويعرض الخصم قبل التأكيد.
+  /// السيرفر هو اللي بيحسب الخصم النهائي وقت place_order.
+  Future<void> _applyCoupon() async {
+    final cart = Cart.instance;
+    final code = _coupon.text.trim();
+    if (code.isEmpty) {
+      setState(() {
+        _couponError = 'اكتب كود الكوبون الأول.';
+        _couponApplied = null;
+        _discount = 0;
+      });
+      return;
+    }
+    setState(() {
+      _couponBusy = true;
+      _couponError = null;
+    });
+    try {
+      final res = await Api.instance.couponPreview(
+        storeId: cart.storeId!,
+        code: code,
+        subtotal: cart.subtotal,
+      );
+      if (!mounted) return;
+      final ok = res['ok'] == true;
+      setState(() {
+        _couponBusy = false;
+        if (ok) {
+          _discount = (res['discount'] as num?)?.toDouble() ?? 0;
+          _couponApplied = code.toUpperCase();
+          _couponError = null;
+        } else {
+          _discount = 0;
+          _couponApplied = null;
+          _couponError = _couponReason(res);
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _couponBusy = false;
+        _discount = 0;
+        _couponApplied = null;
+        _couponError = 'مش قدرنا نتأكد من الكوبون دلوقتي. جرب تاني.';
+      });
+    }
+  }
+
+  String _couponReason(Map<String, dynamic> res) {
+    switch ('${res['reason'] ?? ''}') {
+      case 'coupon_not_found':
+        return 'الكود ده مش موجود. راجع الحروف وجرب تاني.';
+      case 'coupon_inactive':
+        return 'الكوبون ده متوقف.';
+      case 'coupon_expired':
+        return 'الكوبون ده انتهت صلاحيته.';
+      case 'coupon_used_up':
+        return 'الكوبون ده خلص عدد مرات استخدامه.';
+      case 'coupon_min_order':
+        final min = (res['min_order'] as num?)?.toDouble() ?? 0;
+        return 'الكوبون ده للطلبات من ${money(min)} ج.م وطالع.';
+      case 'coupon_already_used':
+        return 'انت استعملت الكوبون ده قبل كده.';
+      case 'coupon_first_order_only':
+        return 'الكوبون ده لأول طلب بس، وانت عملت طلب قبل كده.';
+      default:
+        return 'الكوبون ده مش صالح للطلب.';
+    }
+  }
+
   Future<void> _submit() async {
     final cart = Cart.instance;
     final address = _address.text.trim();
@@ -379,6 +457,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         lat: _lat,
         lng: _lng,
         quotedFee: _quoteFee,
+        coupon: _discount > 0 ? _couponApplied : null,
       );
 
       final prefs = await SharedPreferences.getInstance();
@@ -535,6 +614,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               _label('طريقة الدفع'),
               _paymentOption(),
               const SizedBox(height: 18),
+              _label('كود الخصم'),
+              _couponCard(),
+              const SizedBox(height: 12),
               _summary(cart),
               if (_feeLine.isNotEmpty)
                 Padding(
@@ -869,8 +951,76 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           const Divider(height: 18),
           _sumRow('التوصيل', '${money(_deliveryFee)} ج.م'),
-          _sumRow('الإجمالي', '${money(cart.subtotal + _deliveryFee)} ج.م',
+          if (_discount > 0)
+            _sumRow('خصم الكوبون ($_couponApplied)',
+                '-${money(_discount)} ج.م'),
+          _sumRow(
+              'الإجمالي',
+              '${money(cart.subtotal + _deliveryFee - _discount)} ج.م',
               bold: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _couponCard() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE6E6E6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _coupon,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: _decoration('اكتب الكود لو معاك'),
+                  onSubmitted: (_) => _applyCoupon(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                height: 46,
+                child: FilledButton(
+                  onPressed: _couponBusy ? null : _applyCoupon,
+                  style: FilledButton.styleFrom(backgroundColor: _orange),
+                  child: _couponBusy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('تطبيق'),
+                ),
+              ),
+            ],
+          ),
+          if (_couponError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _couponError!,
+                style: const TextStyle(fontSize: 12.5, color: Colors.red),
+              ),
+            ),
+          if (_discount > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'الكوبون $_couponApplied اتطبق: خصم ${money(_discount)} ج.م',
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF1B8A3A),
+                    fontWeight: FontWeight.w600),
+              ),
+            ),
         ],
       ),
     );
