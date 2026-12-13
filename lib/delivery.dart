@@ -19,11 +19,14 @@ double _rad(double deg) => deg * math.pi / 180;
 /// شرائح التوصيل حسب المسافة، ونفس الأرقام موجودة في دالة place_order
 /// على السيرفر، والسيرفر هو اللي بيحسب الفاتورة النهائية.
 num deliveryFeeForDistance(double km) {
-  if (km < 2) return 10;
-  if (km < 5) return 15;
-  if (km <= 10) return 25;
-  return 35;
+  if (km < 2) return 20;
+  if (km < 5) return 25;
+  if (km <= 10) return 35;
+  return 45;
 }
+
+/// السعر القياسي للمنصة لكل فئة مسافة (نفس أرقام place_order).
+num standardFeeForDistance(double km) => deliveryFeeForDistance(km);
 
 /// وصف مختصر للمسافة بالعربي.
 String distanceLabel(double km) {
