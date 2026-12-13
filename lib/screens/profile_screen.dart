@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import '../api.dart';
 import '../models/addresses.dart';
 import '../models/favorites.dart';
+import '../referral.dart';
 import 'addresses_screen.dart';
 import 'auth_screen.dart';
+import 'widgets/referral_card.dart';
 
 /// إصدار التطبيق اللي بيظهر في الإعدادات (مطابق لـpubspec: 1.0.0+1).
 const String kAppVersion = '1.0.0 (1)';
@@ -23,6 +25,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _loading = true;
   bool _saving = false;
   String? _loadError;
+
+  /// كود إحالة العميل. null معناها إن الخدمة لسه مش متفعّلة على السيرفر.
+  String? _referralCode;
 
   @override
   void initState() {
@@ -44,10 +49,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
     try {
       final profile = await Api.instance.loadProfile();
+      final referralCode = await Referral.myCode();
       if (!mounted) return;
       setState(() {
         _name.text = profile.fullName;
         _phone.text = profile.phone;
+        _referralCode = referralCode;
         _loading = false;
       });
     } catch (e) {
@@ -253,6 +260,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         const SizedBox(height: 12),
+        if (_referralCode != null) ReferralCard(code: _referralCode!),
+        if (_referralCode != null) const SizedBox(height: 12),
         Card(
           child: Column(
             children: [
