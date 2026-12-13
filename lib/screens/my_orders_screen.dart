@@ -336,7 +336,8 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text('${item.name} ×${item.qty}',
+                      child: Text(
+                          '${item.name}${item.optionsLabel.isEmpty ? '' : ' (${item.optionsLabel})'} ×${item.qty}',
                           style: const TextStyle(fontSize: 14)),
                     ),
                     Text('${money(item.price * item.qty)} ج.م',
