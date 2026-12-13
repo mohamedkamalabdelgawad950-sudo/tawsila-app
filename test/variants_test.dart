@@ -98,6 +98,25 @@ void main() {
       expect(plan.missing.length, 1);
     });
 
+    test('إضافات السيرفر (name و price) بتتقري في الطلب', () {
+      final items = orderItemsFrom({
+        'items': [
+          {
+            'name': 'برجر تجريبي',
+            'price': 75,
+            'qty': 1,
+            'variant': 'كبير',
+            'addons': [
+              {'name': 'جبنة إضافية', 'price': 5},
+            ],
+          },
+        ],
+      });
+      expect(items.first.variant, 'كبير');
+      expect(items.first.addons, ['جبنة إضافية']);
+      expect(items.first.optionsLabel, 'كبير + جبنة إضافية');
+    });
+
     test('أصناف الطلبات القديمة اللي مفيهاش أحجام بتفضل زي ما هي', () {
       final items = orderItemsFrom({
         'items': [
