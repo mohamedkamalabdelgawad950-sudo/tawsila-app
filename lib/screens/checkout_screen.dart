@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
@@ -41,6 +43,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   /// سعر التوصيل اللي السيرفر رجّعه (أرخص مندوب متاح أو السعر القياسي).
   double? _quoteFee;
+
+  /// معرّف ثابت لده الطلب: لو النت قطع والعميل دوس تاني، السيرفر بيرجّع
+  /// نفس الطلب بدل ما يعمل طلب مكرر.
+  final String _requestId =
+      'co-${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
 
   /// الكوبون: الكود اللي العميل كتبه، والخصم اللي السيرفر رجّعه.
   final TextEditingController _coupon = TextEditingController();
@@ -443,9 +450,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       }
 
       final orderPhone = normalizeEgyptPhone(_phone.text) ?? phone;
-      if ((Api.instance.profile?.phone ?? '') != orderPhone) {
-        await Api.instance.savePhone(orderPhone);
-      }
 
       final row = await Api.instance.placeOrder(
         storeId: cart.storeId!,
@@ -454,6 +458,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         items: [
           for (final line in cart.lines)
             {
+              if (line.id.isNotEmpty) 'id': line.id,
               'name': line.name,
               'qty': line.qty,
               if (line.variant != null) 'variant': line.variant,
@@ -464,7 +469,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         lng: _lng,
         quotedFee: _quoteFee,
         coupon: _discount > 0 ? _couponApplied : null,
+        requestId: _requestId,
+        phone: orderPhone,
       );
+
+      // الرقم بيتحفظ على الحساب بعد ما الطلب ينجح، مش قبله.
+      if ((Api.instance.profile?.phone ?? '') != orderPhone) {
+        try {
+          await Api.instance.savePhone(orderPhone);
+        } catch (_) {
+          // الطلب نفسه نجح؛ حفظ الرقم يقدر يستنى.
+        }
+      }
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_addressKey, address);
