@@ -174,6 +174,7 @@ class Api {
     Map<String, String>? query,
     Object? body,
     bool auth = false,
+    Map<String, String>? extraHeaders,
   }) async {
     if (auth) await _refreshIfNeeded();
     final uri = Uri.parse('$base$path').replace(queryParameters: query);
@@ -182,6 +183,7 @@ class Api {
       'Content-Type': 'application/json',
       if (auth && _session != null)
         'Authorization': 'Bearer ${_session!.accessToken}',
+      if (extraHeaders != null) ...extraHeaders,
     };
     final payload = body == null ? null : jsonEncode(body);
     late http.Response res;
@@ -616,6 +618,88 @@ class Api {
       query['product_id'] = 'eq.$productId';
     }
     await _send('DELETE', '/rest/v1/favorites', auth: true, query: query);
+  }
+
+  // ---------- العناوين المحفوظة ----------
+  // جدول `addresses`: عنوان لكل صف، وواحد بس افتراضي لكل مستخدم.
+  // user_id بيتحط أوتوماتيك من `default auth.uid()` في الجدول.
+
+  static const String _addressColumns =
+      'id,label,address,lat,lng,is_default,created_at,updated_at';
+
+  Future<List<Map<String, dynamic>>> fetchAddresses() async {
+    final data = await _send('GET', '/rest/v1/addresses', auth: true, query: {
+      'select': _addressColumns,
+      'order': 'created_at.asc',
+    });
+    if (data is! List) return const [];
+    return [
+      for (final row in data)
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
+
+  /// بيضيف عنوان ويرجّع الصف اللي اتعمل (بمعرّفه ووقت تحديثه).
+  Future<Map<String, dynamic>?> addAddress({
+    required String label,
+    required String address,
+    double? lat,
+    double? lng,
+  }) async {
+    final data = await _send(
+      'POST',
+      '/rest/v1/addresses',
+      auth: true,
+      extraHeaders: {'Prefer': 'return=representation'},
+      body: {
+        'label': label,
+        'address': address,
+        'lat': lat,
+        'lng': lng,
+      },
+    );
+    return _firstRow(data);
+  }
+
+  /// بيعدّل عنوان ويرجّع الصف بعد التعديل.
+  Future<Map<String, dynamic>?> updateAddress(
+    String id, {
+    required String label,
+    required String address,
+    double? lat,
+    double? lng,
+  }) async {
+    final data = await _send('PATCH', '/rest/v1/addresses',
+        auth: true,
+        extraHeaders: {'Prefer': 'return=representation'},
+        query: {'id': 'eq.$id'},
+        body: {
+          'label': label,
+          'address': address,
+          'lat': lat,
+          'lng': lng,
+        });
+    return _firstRow(data);
+  }
+
+  Map<String, dynamic>? _firstRow(dynamic data) {
+    if (data is List && data.isNotEmpty && data.first is Map) {
+      return Map<String, dynamic>.from(data.first as Map);
+    }
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return null;
+  }
+
+  Future<void> setAddressDefault(String id, bool isDefault) async {
+    await _send('PATCH', '/rest/v1/addresses',
+        auth: true,
+        query: {'id': 'eq.$id'},
+        body: {'is_default': isDefault});
+  }
+
+  Future<void> deleteAddress(String id) async {
+    await _send('DELETE', '/rest/v1/addresses',
+        auth: true, query: {'id': 'eq.$id'});
   }
 }
 
