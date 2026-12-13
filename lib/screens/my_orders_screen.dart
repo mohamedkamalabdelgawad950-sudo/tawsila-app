@@ -42,8 +42,12 @@ class MyOrdersScreen extends StatefulWidget {
 }
 
 class _MyOrdersScreenState extends State<MyOrdersScreen> {
+  static const int _pageSize = 20;
+
   List<Map<String, dynamic>> _orders = const [];
   bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasMore = false;
   String? _error;
 
   @override
@@ -58,10 +62,11 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
       _error = null;
     });
     try {
-      final rows = await Api.instance.myOrders();
+      final rows = await Api.instance.myOrders(limit: _pageSize, offset: 0);
       if (!mounted) return;
       setState(() {
         _orders = rows;
+        _hasMore = rows.length == _pageSize;
         _loading = false;
       });
     } catch (e) {
@@ -70,6 +75,28 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         _loading = false;
         _error = arabicError(e);
       });
+    }
+  }
+
+  /// بيجيب الصفحة اللي بعدها، عشان الطلبات القديمة متختفيش.
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final rows = await Api.instance
+          .myOrders(limit: _pageSize, offset: _orders.length);
+      if (!mounted) return;
+      setState(() {
+        _orders = [..._orders, ...rows];
+        _hasMore = rows.length == _pageSize;
+        _loadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(arabicError(e))),
+      );
     }
   }
 
@@ -131,9 +158,24 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
       onRefresh: _load,
       child: ListView.separated(
         padding: const EdgeInsets.all(12),
-        itemCount: _orders.length,
+        itemCount: _orders.length + (_hasMore ? 1 : 0),
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (context, i) {
+          if (i >= _orders.length) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: OutlinedButton(
+                onPressed: _loadingMore ? null : _loadMore,
+                child: _loadingMore
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('عرض طلبات أقدم'),
+              ),
+            );
+          }
           final order = _orders[i];
           final status = '${order['status'] ?? ''}';
           return Card(
@@ -226,7 +268,7 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
 
   Future<void> _refresh() async {
     try {
-      final rows = await Api.instance.myOrders();
+      final rows = await Api.instance.myOrders(limit: 100);
       final found = rows.where((o) => o['id'] == _order['id']).toList();
       if (!mounted || found.isEmpty) return;
       setState(() => _order = found.first);
@@ -241,7 +283,7 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('إلغاء الطلب؟'),
         content: const Text(
-          'لو المتجر استلم الطلب خلاص مش هينفع يتلغي من التطبيق. متأكد؟',
+          'ينفع تلغي طول ما المندوب لسه ماستلمش الطلب. متأكد؟',
         ),
         actions: [
           TextButton(
@@ -384,7 +426,8 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
             const Text('مفيش خطوات مسجلة للطلب ده.',
                 style: TextStyle(color: Colors.black45)),
           const SizedBox(height: 24),
-          if (_status == 'new')
+          if (_status == 'new' ||
+              (_status == 'prep' && _order['taken_at'] == null))
             OutlinedButton.icon(
               onPressed: _busy ? null : _cancel,
               style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade600),
