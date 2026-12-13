@@ -517,6 +517,21 @@ class Api {
       'p_comment': comment,
     });
   }
+
+  /// طلبات العميل من الأحدث للأقدم، ومعاها خطوات كل طلب.
+  Future<List<Map<String, dynamic>>> myOrders() async {
+    final data = await _send('GET', '/rest/v1/orders', auth: true, query: {
+      'select': 'id,order_number,store_name,total,status,created_at,'
+          'order_events(status,happened_at)',
+      'order': 'created_at.desc',
+      'limit': '30',
+    });
+    if (data is! List) return const [];
+    return [
+      for (final row in data)
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
 }
 
 /// سعر من غير أصفار زيادة: 60 -> "60" و 42.5 -> "42.5"
