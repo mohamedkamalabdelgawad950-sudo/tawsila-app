@@ -8,9 +8,41 @@ class CartLine {
   final double price;
   int qty;
 
-  CartLine({required this.name, required this.price, this.qty = 1});
+  /// الحجم اللي العميل اختاره (لو الصنف ليه أحجام).
+  final String? variant;
+
+  /// الإضافات اللي اختارها (أسماء بس، زي ما السيرفر مستنيها).
+  final List<String> addons;
+
+  CartLine({
+    required this.name,
+    required this.price,
+    this.qty = 1,
+    this.variant,
+    this.addons = const [],
+  });
+
+  /// مفتاح السطر: نفس الصنف بنفس الحجم ونفس الإضافات = نفس السطر.
+  String get key => '$name|${variant ?? ''}|${addons.join(',')}';
+
+  /// اللي بيتعرض تحت اسم الصنف في السلة والطلبات.
+  String get optionsLabel {
+    final parts = <String>[
+      if (variant != null && variant!.isNotEmpty) variant!,
+      ...addons,
+    ];
+    return parts.join(' + ');
+  }
 
   double get total => price * qty;
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'price': price,
+        'qty': qty,
+        if (variant != null) 'variant': variant,
+        if (addons.isNotEmpty) 'addons': addons,
+      };
 }
 
 /// السلة: أصناف من متجر واحد زي أي تطبيق توصيل.
@@ -36,6 +68,7 @@ class Cart extends ChangeNotifier {
   double get subtotal => _lines.fold(0.0, (s, l) => s + l.total);
   double get total => subtotal + deliveryFee;
 
+  /// كمية الصنف بغض النظر عن الحجم والإضافات (لعرض شاشة المتجر).
   int qtyOf(String name) =>
       _lines.where((l) => l.name == name).fold(0, (s, l) => s + l.qty);
 
@@ -51,19 +84,29 @@ class Cart extends ChangeNotifier {
     _persist();
   }
 
-  void add(String name, double price, {int qty = 1}) {
-    final i = _lines.indexWhere((l) => l.name == name);
+  void add(String name, double price,
+      {int qty = 1, String? variant, List<String> addons = const []}) {
+    final key = '$name|${variant ?? ''}|${addons.join(',')}';
+    final i = _lines.indexWhere((l) => l.key == key);
     if (i >= 0) {
       _lines[i].qty += qty;
     } else {
-      _lines.add(CartLine(name: name, price: price, qty: qty));
+      _lines.add(CartLine(
+        name: name,
+        price: price,
+        qty: qty,
+        variant: variant,
+        addons: List<String>.unmodifiable(addons),
+      ));
     }
     _persist();
     notifyListeners();
   }
 
-  void setQty(String name, int qty) {
-    final i = _lines.indexWhere((l) => l.name == name);
+  /// بياخد مفتاح السطر (name|variant|addons) أو اسم الصنف زي الأول.
+  void setQty(String keyOrName, int qty) {
+    final i = _lines.indexWhere(
+        (l) => l.key == keyOrName || l.name == keyOrName);
     if (i < 0) return;
     if (qty <= 0) {
       _lines.removeAt(i);
@@ -74,8 +117,9 @@ class Cart extends ChangeNotifier {
     notifyListeners();
   }
 
-  void remove(String name) {
-    _lines.removeWhere((l) => l.name == name);
+  void remove(String keyOrName) {
+    _lines.removeWhere(
+        (l) => l.key == keyOrName || l.name == keyOrName);
     _persist();
     notifyListeners();
   }
@@ -97,10 +141,7 @@ class Cart extends ChangeNotifier {
         'delivery_fee': deliveryFee,
         'store_lat': storeLat,
         'store_lng': storeLng,
-        'lines': [
-          for (final line in _lines)
-            {'name': line.name, 'price': line.price, 'qty': line.qty},
-        ],
+        'lines': [for (final line in _lines) line.toJson()],
       };
 
   /// استرجاع السلة اللي كانت محفوظة من آخر مرة.
@@ -118,6 +159,14 @@ class Cart extends ChangeNotifier {
               name: '${item['name'] ?? ''}',
               price: (item['price'] as num?)?.toDouble() ?? 0,
               qty: (item['qty'] as num?)?.toInt() ?? 1,
+              variant: item['variant'] is String &&
+                      (item['variant'] as String).isNotEmpty
+                  ? item['variant'] as String
+                  : null,
+              addons: [
+                for (final a in (item['addons'] as List? ?? const []))
+                  if (a is String && a.isNotEmpty) a,
+              ],
             ),
       ];
       if (lines.isEmpty) return;
