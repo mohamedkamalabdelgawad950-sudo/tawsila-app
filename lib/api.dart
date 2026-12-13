@@ -59,6 +59,10 @@ String arabicError(Object error) {
         return 'المتجر مش متاح دلوقتي.';
       case 'profile_missing':
         return 'الحساب ده ملوش بروفايل، مش هينفع نكمل بيه.';
+      case 'not_your_order':
+        return 'الطلب ده مش بتاع الحساب ده.';
+      case 'order_not_found':
+        return 'مش لاقيين الطلب ده.';
       case 'not_authenticated':
         return 'لازم تسجل دخول تاني عشان تكمل الطلب.';
     }
@@ -460,6 +464,20 @@ class Api {
       throw ApiException('رد غير متوقع من السيرفر', code: 'bad_response');
     }
     return row;
+  }
+
+  /// كود التسليم: السيرفر بيرجّعه لصاحب الطلب بس (العميل)، مش للمندوب
+  /// ولا للتاجر. المندوب بياخده من العميل ويدخله في تطبيقه.
+  Future<String> deliveryCode(String orderId) async {
+    final data = await _send('POST', '/rest/v1/rpc/order_delivery_code',
+        body: {'p_order_id': orderId}, auth: true);
+    if (data is String) return data.trim();
+    if (data is num) return '${data.toInt()}'.padLeft(4, '0');
+    if (data is List && data.isNotEmpty) return '${data.first}'.trim();
+    if (data is Map && data['order_delivery_code'] != null) {
+      return '${data['order_delivery_code']}'.trim();
+    }
+    return '';
   }
 }
 
