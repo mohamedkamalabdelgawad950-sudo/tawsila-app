@@ -32,9 +32,14 @@ class OrderItem {
         variant: row['variant'] is String && (row['variant'] as String).isNotEmpty
             ? row['variant'] as String
             : null,
+        // السيرفر بيخزن الإضافات كـ{name, price}، والتطبيق بيبعت الأسماء بس.
+        // بنقرا الشكلين عشان الطلبات القديمة والجديدة تشتغل.
         addons: [
           for (final a in (row['addons'] as List? ?? const []))
-            if (a is String && a.isNotEmpty) a,
+            if (a is String && a.isNotEmpty)
+              a
+            else if (a is Map && '${a['name'] ?? ''}'.isNotEmpty)
+              '${a['name']}',
         ],
       );
 }
