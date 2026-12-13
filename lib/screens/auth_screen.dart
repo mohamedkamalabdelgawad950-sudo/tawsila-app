@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../models/addresses.dart';
 import '../models/favorites.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -83,9 +84,11 @@ class _AuthScreenState extends State<AuthScreen> {
         await Api.instance.signIn(email, pass);
       }
       if (!mounted) return;
-      // مفضلة الحساب اللي دخل دلوقتي، ومزامنتها في الخلفية.
+      // مفضلة وعناوين الحساب اللي دخل دلوقتي، ومزامنتهم في الخلفية.
       await Favorites.instance.restore();
+      await Addresses.instance.restore();
       unawaited(Favorites.instance.syncWithAccount());
+      unawaited(Addresses.instance.syncWithAccount());
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
