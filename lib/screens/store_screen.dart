@@ -4,8 +4,10 @@ import '../models/cart.dart';
 import '../models/favorites.dart';
 import '../models/home_store.dart';
 import '../models/menu_item.dart';
+import '../search.dart';
 import 'cart_screen.dart';
 import 'widgets/rate_store_dialog.dart';
+import 'widgets/search_bar_widget.dart';
 
 class StoreScreen extends StatefulWidget {
   final HomeStore store;
@@ -23,11 +25,21 @@ class _StoreScreenState extends State<StoreScreen> {
   bool _loading = true;
   String? _error;
 
+  /// البحث جوه منيو المتجر (بالاسم، أثناء الكتابة).
+  final TextEditingController _searchController = TextEditingController();
+  String _search = '';
+
   @override
   void initState() {
     super.initState();
     loadMenu();
     _maybeAskForRating();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   /// لو العميل عنده طلب متسلّم من المتجر ده ولسه ما قيّمهوش، بنسأله بعد ما الصفحة تفتح.
@@ -202,7 +214,18 @@ class _StoreScreenState extends State<StoreScreen> {
           ),
         ],
       ),
-      body: _buildBody(),
+      body: Column(
+        children: [
+          // خانة البحث بتظهر بس لما المنيو يكون جاهز.
+          if (!_loading && _error == null && _items.isNotEmpty)
+            SearchBarWidget(
+              controller: _searchController,
+              onChanged: (value) => setState(() => _search = value),
+              hintText: 'ابحث في منيو المتجر...',
+            ),
+          Expanded(child: _buildBody()),
+        ],
+      ),
       bottomNavigationBar: _cartBar(),
     );
   }
@@ -254,6 +277,26 @@ class _StoreScreenState extends State<StoreScreen> {
             ),
           ],
         ),
+      );
+    }
+
+    final query = _search.trim();
+    if (query.isNotEmpty) {
+      final results = filterMenuByName(_items, query);
+      if (results.isEmpty) {
+        return ListView(
+          children: const [
+            SizedBox(height: 120),
+            Center(child: Text('مفيش نتائج')),
+          ],
+        );
+      }
+      return ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          _categoryHeader('نتائج البحث', results.length),
+          for (final item in results) _menuItemCard(item),
+        ],
       );
     }
 
