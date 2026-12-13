@@ -27,6 +27,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   double? _lat;
   double? _lng;
+
+  /// سعر التوصيل اللي السيرفر رجّعه (أرخص مندوب متاح أو السعر القياسي).
+  double? _quoteFee;
+  String _quoteSource = '';
   bool _locating = false;
   String? _locationNote;
 
@@ -45,9 +49,43 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   /// نفس حساب السيرفر، للعرض قبل التأكيد. السيرفر هو اللي بيحسب الفاتورة النهائية.
   double get _deliveryFee {
+    if (_quoteFee != null) return _quoteFee!;
     final km = _distance;
     if (km == null) return Cart.instance.deliveryFee;
     return deliveryFeeForDistance(km).toDouble();
+  }
+
+  /// بنسأل السيرفر عن سعر التوصيل الحقيقي (أرخص مندوب متاح أو القياسي).
+  Future<void> _refreshQuote() async {
+    final cart = Cart.instance;
+    final storeId = cart.storeId;
+    if (storeId == null || !Api.instance.isLoggedIn) return;
+    try {
+      final q = await Api.instance
+          .quoteDeliveryFee(storeId: storeId, lat: _lat, lng: _lng);
+      if (!mounted) return;
+      final fee = (q['fee'] as num?)?.toDouble();
+      setState(() {
+        _quoteFee = fee;
+        _quoteSource = '${q['source'] ?? ''}';
+      });
+    } catch (_) {
+      // لو السؤال فشل، بنسيب الحساب المحلي لحد ما يجرب تاني.
+    }
+  }
+
+  /// سطر واحد بيقول للعميل هو شايف أنهي سعر.
+  String get _feeLine {
+    switch (_quoteSource) {
+      case 'driver':
+        return 'السعر ده أرخص سعر مندوب متاح للمسافة دي.';
+      case 'platform':
+        return 'مفيش مندوب متاح دلوقتي، فالسعر ده هو السعر القياسي للتوصيل.';
+      case 'store':
+        return 'السعر ده رسوم التوصيل الثابتة للمتجر.';
+      default:
+        return '';
+    }
   }
   @override
   void initState() {
@@ -97,6 +135,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _lng = pos.longitude;
       _locationNote = null;
     });
+    await _refreshQuote();
   }
 
   /// رسالة عربية واضحة: مين اللي منع الموقع، والعميل يعمل إيه،
@@ -226,6 +265,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ],
         lat: _lat,
         lng: _lng,
+        quotedFee: _quoteFee,
       );
 
       final prefs = await SharedPreferences.getInstance();
@@ -252,6 +292,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
     } catch (e) {
       if (!mounted) return;
+      // السيرفر بيرفض لو سعر التوصيل اللي العميل شافه اتغير. مش بنخصم
+      // ولا بنزود من غير ما العميل يشوف الرقم الجديد ويوافق عليه.
+      final msg = e.toString();
+      final i = msg.indexOf('fee_changed:');
+      if (i >= 0) {
+        final raw = msg.substring(i + 'fee_changed:'.length);
+        final numText = RegExp(r'[0-9.]+').firstMatch(raw)?.group(0) ?? '';
+        final newFee = double.tryParse(numText);
+        setState(() {
+          _busy = false;
+          if (newFee != null) _quoteFee = newFee;
+          _error = newFee == null
+              ? 'سعر التوصيل اتغير. راجع الإجمالي وجرب تاني.'
+              : 'سعر التوصيل بقى ${money(newFee)} ج.م. '
+                  'راجع الإجمالي، ولو موافق اضغط تأكيد الطلب تاني.';
+        });
+        return;
+      }
       setState(() {
         _busy = false;
         _error = arabicError(e);
@@ -349,6 +407,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               _paymentOption(),
               const SizedBox(height: 18),
               _summary(cart),
+              if (_feeLine.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _feeLine,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFFFF6B00),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               if (cart.deliveryFee <= 0)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
