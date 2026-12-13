@@ -452,7 +452,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         address: address,
         paymentMethod: 'cash',
         items: [
-          for (final line in cart.lines) {'name': line.name, 'qty': line.qty},
+          for (final line in cart.lines)
+            {
+              'name': line.name,
+              'qty': line.qty,
+              if (line.variant != null) 'variant': line.variant,
+              if (line.addons.isNotEmpty) 'addons': line.addons,
+            },
         ],
         lat: _lat,
         lng: _lng,
