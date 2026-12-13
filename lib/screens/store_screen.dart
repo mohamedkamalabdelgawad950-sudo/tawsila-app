@@ -139,7 +139,7 @@ class _StoreScreenState extends State<StoreScreen> {
       addons = picked.$2;
       price = picked.$3;
     }
-    cart.add(item.name, price, variant: variant, addons: addons);
+    cart.add(item.name, price, id: item.id, variant: variant, addons: addons);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -624,7 +624,9 @@ class _StoreScreenState extends State<StoreScreen> {
       listenable: Cart.instance,
       builder: (context, _) {
         final qty = Cart.instance.qtyOf(item.name);
-        if (qty == 0) {
+        // الأصناف اللي ليها أحجام أو إضافات بتتزود من نافذة الاختيارات،
+        // عشان زرار الناقص ميشيلش من سطر غير اللي العميل شافه.
+        if (qty == 0 || item.hasOptions) {
           return SizedBox(
             height: 32,
             child: OutlinedButton(
