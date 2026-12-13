@@ -4,12 +4,38 @@ class OrderItem {
   final double price;
   final int qty;
 
-  const OrderItem({required this.name, this.price = 0, this.qty = 1});
+  /// الحجم اللي اتطلب، والإضافات اللي كانت عليه.
+  final String? variant;
+  final List<String> addons;
+
+  const OrderItem({
+    required this.name,
+    this.price = 0,
+    this.qty = 1,
+    this.variant,
+    this.addons = const [],
+  });
+
+  /// اللي بيتعرض تحت اسم الصنف في شاشة الطلب.
+  String get optionsLabel {
+    final parts = <String>[
+      if (variant != null && variant!.isNotEmpty) variant!,
+      ...addons,
+    ];
+    return parts.join(' + ');
+  }
 
   factory OrderItem.fromRow(Map<String, dynamic> row) => OrderItem(
         name: '${row['name'] ?? ''}',
         price: (row['price'] as num?)?.toDouble() ?? 0,
         qty: (row['qty'] as num?)?.toInt() ?? 1,
+        variant: row['variant'] is String && (row['variant'] as String).isNotEmpty
+            ? row['variant'] as String
+            : null,
+        addons: [
+          for (final a in (row['addons'] as List? ?? const []))
+            if (a is String && a.isNotEmpty) a,
+        ],
       );
 }
 
