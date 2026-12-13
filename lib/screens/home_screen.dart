@@ -6,6 +6,7 @@ import '../models/home_store.dart';
 import 'cart_screen.dart';
 import 'auth_screen.dart';
 import 'profile_screen.dart';
+import 'my_orders_screen.dart';
 import 'store_screen.dart';
 import 'widgets/search_bar_widget.dart';
 import 'widgets/category_strip.dart';
@@ -197,6 +198,14 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const Spacer(),
+          IconButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const MyOrdersScreen()),
+            ),
+            tooltip: 'طلباتي',
+            icon: const Icon(Icons.receipt_long_outlined),
+          ),
           IconButton(
             onPressed: _openProfile,
             tooltip: 'حسابي',
