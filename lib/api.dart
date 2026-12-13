@@ -61,6 +61,9 @@ String arabicError(Object error) {
         return 'الحساب ده ملوش بروفايل، مش هينفع نكمل بيه.';
       case 'not_your_order':
         return 'الطلب ده مش بتاع الحساب ده.';
+      case 'order_has_no_store':
+      case 'order_has_no_items':
+        return 'مش لاقيين أصناف الطلب ده. اطلب من المتجر مباشرة.';
       case 'order_not_found':
         return 'مش لاقيين الطلب ده.';
       case 'not_authenticated':
@@ -421,6 +424,20 @@ class Api {
     return rows.cast<Map<String, dynamic>>();
   }
 
+  /// متجر واحد بمعرّفه، حتى لو مش ظاهر في الرئيسية (متجر قفل مثلًا).
+  /// بيرجع null لو المتجر مش موجود.
+  Future<Map<String, dynamic>?> fetchStore(String storeId) async {
+    final data = await _send('GET', '/rest/v1/stores', query: {
+      'select': '$_storeColumns,active',
+      'id': 'eq.$storeId',
+      'limit': '1',
+    });
+    if (data is! List || data.isEmpty) return null;
+    final row = data.first;
+    if (row is! Map) return null;
+    return Map<String, dynamic>.from(row);
+  }
+
   /// إنشاء الطلب. الدالة بتقرأ الأسعار من الداتابيز وترجع صف الطلب كامل.
   /// سعر التوصيل اللي السيرفر بيحسبه دلوقتي: أرخص سعر مندوب متاح
   /// للمسافة، أو السعر القياسي لو مفيش مندوب متاح.
@@ -524,8 +541,8 @@ class Api {
   /// طلبات العميل من الأحدث للأقدم، ومعاها خطوات كل طلب.
   Future<List<Map<String, dynamic>>> myOrders() async {
     final data = await _send('GET', '/rest/v1/orders', auth: true, query: {
-      'select': 'id,order_number,store_name,total,status,created_at,'
-          'order_events(status,happened_at)',
+      'select': 'id,order_number,store_id,store_name,total,delivery_fee,'
+          'status,created_at,items,order_events(status,happened_at)',
       'order': 'created_at.desc',
       'limit': '30',
     });
