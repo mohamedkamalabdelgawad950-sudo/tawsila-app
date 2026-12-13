@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../api.dart';
+import '../models/favorites.dart';
 import 'auth_screen.dart';
 
 /// إصدار التطبيق اللي بيظهر في الإعدادات (مطابق لـpubspec: 1.0.0+1).
@@ -100,6 +101,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (ok != true) return;
     await Api.instance.signOut();
+    // بعد الخروج بنرجع لمفضلة الضيف، عشان مفضلة الحساب اللي خرج ما تفضلش معروضة.
+    await Favorites.instance.restore();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const AuthScreen()),
