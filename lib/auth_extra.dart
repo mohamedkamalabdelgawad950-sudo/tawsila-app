@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -10,6 +11,10 @@ import 'api.dart';
 ///
 /// الملف ده لوحده عن api.dart عن قصد: بيقرا ويكتب نفس مفتاح الجلسة اللي
 /// Api بيستخدمه، وبعدها Api.restore() بيحمّل الجلسة عادي.
+///
+/// من دلوقتي الحسابات الجديدة بتتعمل على فايربيز، والتوكن اللي بيرجع منه
+/// هو اللي بيتبعت لسوبابيز كـ Bearer (سوبابيز متظبطة تقبل توكنات فايربيز
+/// للمشروع ده). الحسابات القديمة فضلت على سوبابيز وبندخلها زي الأول.
 /// نتيجة إنشاء حساب: تسجيل جديد ولا حساب موجود؟
 class SignUpResult {
   /// الحساب ده اتعمل دلوقتي (مش حساب قديم بنفس الإيميل).
@@ -38,7 +43,18 @@ class AuthExtra {
 
   static const String _sessionKey = 'td_session';
   static const String _handledKey = 'td_handled_auth_token';
+  static const String _fbSessionKey = 'td_fb_session';
   static const Duration _timeout = Duration(seconds: 25);
+
+  // ---------- مفاتيح فايربيز (مفاتيح عامة، مش أسرار) ----------
+  static const String _fbKey = 'AIzaSyBC2-P18MTM9N1UkOb2IGNOEasKEi_2-TY';
+  static const String _fbSignUpUrl =
+      'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$_fbKey';
+  static const String _fbSignInUrl =
+      'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$_fbKey';
+  static const String _fbRefreshUrl =
+      'https://securetoken.googleapis.com/v1/token?key=$_fbKey';
+  static const String _claimPath = '/functions/v1/firebase-claim';
 
   static Map<String, String> get _headers => {
         'apikey': Api.anonKey,
@@ -78,6 +94,86 @@ class AuthExtra {
   /// للحساب الموجود. لو الحقل نفسه مش موجود، `signalKnown` بتبقى false
   /// وساعتها مبنبنيش على أي استنتاج.
   static Future<SignUpResult> signUp({
+    required String name,
+    required String phone,
+    required String email,
+    required String password,
+  }) async {
+    try {
+      return await _firebaseSignUp(
+        name: name,
+        phone: phone,
+        email: email,
+        password: password,
+      );
+    } on ApiException catch (e) {
+      if (e.code == 'email_exists') {
+        // الكود ده هو اللي arabicError بيترجمه لرسالة "فيه حساب بالبريد ده".
+        throw ApiException('فيه حساب بالبريد ده بالفعل.',
+            code: 'user_already_exists');
+      }
+      // فايربيز مش متاح (شبكة): بنكمل على سوبابيز عشان التسجيل ميقفش.
+      if (e.status == null) {
+        return _supabaseSignUp(
+          name: name,
+          phone: phone,
+          email: email,
+          password: password,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  /// تسجيل حساب جديد على فايربيز، وبعدها بنظبط له claim في سوبابيز.
+  static Future<SignUpResult> _firebaseSignUp({
+    required String name,
+    required String phone,
+    required String email,
+    required String password,
+  }) async {
+    final data = await _fbJson(_fbSignUpUrl, {
+      'email': email,
+      'password': password,
+      'returnSecureToken': true,
+    });
+    final idToken = '${data['idToken'] ?? ''}';
+    final refreshToken = '${data['refreshToken'] ?? ''}';
+    final uid = '${data['localId'] ?? ''}';
+    if (idToken.isEmpty || refreshToken.isEmpty || uid.isEmpty) {
+      throw ApiException('تعذر إنشاء الحساب. جرب تاني.',
+          code: 'signup_failed');
+    }
+
+    await _firebaseClaim(idToken);
+    final fresh = await _firebaseRefreshTokens(refreshToken);
+    final newId = '${fresh['id_token'] ?? ''}';
+    final bearer = newId.isEmpty ? idToken : newId;
+    // البروفايل في الداتابيز معرّفه uuid، وفايربيز بيدي معرّف تاني،
+    // فبنسجل الصف (أو بنجيب الموجود) وبنحفظ الـuuid بتاعه في الجلسة.
+    final profileId = await _registerProfile(
+      token: bearer,
+      name: name,
+      phone: phone,
+    );
+    await _saveFirebaseSession(
+      accessToken: bearer,
+      refreshToken: '${fresh['refresh_token'] ?? refreshToken}',
+      userId: profileId,
+      email: email,
+      expiresIn: int.tryParse('${fresh['expires_in'] ?? '3600'}') ?? 3600,
+    );
+
+    return SignUpResult(
+      isNewUser: true,
+      signalKnown: true,
+      userId: profileId,
+      hasSession: true,
+    );
+  }
+
+  /// الطريقة القديمة (سوبابيز) — سايبينها للحسابات القديمة.
+  static Future<SignUpResult> _supabaseSignUp({
     required String name,
     required String phone,
     required String email,
@@ -176,11 +272,280 @@ class AuthExtra {
   }
 
   static Future<void> signIn(String email, String password) async {
-    final data = await _post('/auth/v1/token?grant_type=password', {
+    try {
+      final data = await _post('/auth/v1/token?grant_type=password', {
+        'email': email,
+        'password': password,
+      });
+      await _saveSession(data as Map);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_fbSessionKey);
+      return;
+    } on ApiException catch (e) {
+      // سوبابيز رفض البيانات: يمكن يكون حساب جديد على فايربيز.
+      if (!_looksLikeBadCredentials(e)) rethrow;
+      try {
+        await _firebaseSignIn(email: email, password: password);
+      } catch (_) {
+        throw e;
+      }
+    }
+  }
+
+  static bool _looksLikeBadCredentials(ApiException e) {
+    if (e.code == 'email_not_confirmed') return false;
+    if (e.status == 400) return true;
+    final c = e.code.toLowerCase();
+    return c.contains('invalid') || c.contains('credentials');
+  }
+
+  /// دخول بحساب فايربيز، وبعدها نظبط الـclaim ونجدد التوكن.
+  static Future<void> _firebaseSignIn({
+    required String email,
+    required String password,
+  }) async {
+    final data = await _fbJson(_fbSignInUrl, {
       'email': email,
       'password': password,
+      'returnSecureToken': true,
     });
-    await _saveSession(data as Map);
+    final idToken = '${data['idToken'] ?? ''}';
+    final refreshToken = '${data['refreshToken'] ?? ''}';
+    final uid = '${data['localId'] ?? ''}';
+    if (idToken.isEmpty || refreshToken.isEmpty || uid.isEmpty) {
+      throw ApiException('الإيميل أو الباسورد غلط.', code: 'invalid_credentials');
+    }
+
+    await _firebaseClaim(idToken);
+    final fresh = await _firebaseRefreshTokens(refreshToken);
+    final newId = '${fresh['id_token'] ?? ''}';
+    final bearer = newId.isEmpty ? idToken : newId;
+    final profileId = await _registerProfile(
+      token: bearer,
+      name: '',
+      phone: '',
+    );
+    await _saveFirebaseSession(
+      accessToken: bearer,
+      refreshToken: '${fresh['refresh_token'] ?? refreshToken}',
+      userId: profileId,
+      email: email,
+      expiresIn: int.tryParse('${fresh['expires_in'] ?? '3600'}') ?? 3600,
+    );
+  }
+
+  // ---------- أدوات فايربيز ----------
+
+  static Future<Map<String, dynamic>> _fbJson(
+    String url,
+    Map<String, dynamic> body, {
+    bool form = false,
+  }) async {
+    late http.Response res;
+    try {
+      if (form) {
+        res = await http
+            .post(
+              Uri.parse(url),
+              headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+              body: Uri(queryParameters: body.map((k, v) => MapEntry(k, '$v')))
+                  .query,
+            )
+            .timeout(_timeout);
+      } else {
+        res = await http
+            .post(Uri.parse(url),
+                headers: {'Content-Type': 'application/json'},
+                body: jsonEncode(body))
+            .timeout(_timeout);
+      }
+    } catch (_) {
+      throw ApiException('مفيش اتصال بالسيرفر. اتأكد من النت وجرب تاني.',
+          code: 'timeout');
+    }
+    final text = utf8.decode(res.bodyBytes);
+    dynamic data;
+    if (text.isNotEmpty) {
+      try {
+        data = jsonDecode(text);
+      } catch (_) {
+        data = null;
+      }
+    }
+    if (res.statusCode >= 200 && res.statusCode < 300 && data is Map) {
+      return Map<String, dynamic>.from(data);
+    }
+    var code = 'http_${res.statusCode}';
+    if (data is Map && data['error'] is Map) {
+      final raw = '${(data['error'] as Map)['message'] ?? ''}';
+      code = raw.split(':').first.trim().toLowerCase();
+    }
+    throw ApiException(_firebaseMessage(code),
+        status: res.statusCode, code: code);
+  }
+
+  static String _firebaseMessage(String code) {
+    switch (code) {
+      case 'email_exists':
+        return 'الإيميل ده متسجل قبل كده. اضغط "دخول" وسجل بنفس الباسورد.';
+      case 'invalid_login_credentials':
+      case 'invalid_password':
+      case 'email_not_found':
+        return 'الإيميل أو الباسورد غلط.';
+      case 'weak_password':
+        return 'كلمة السر ضعيفة. خليها ٦ حروف أو أكتر.';
+      case 'too_many_attempts_try_later':
+        return 'محاولات كتير. استنى شوية وجرب تاني.';
+      case 'missing_password':
+        return 'اكتب كلمة السر.';
+      default:
+        return 'حصلت مشكلة في تسجيل الدخول. جرب تاني.';
+    }
+  }
+
+  /// بنسأل دالة السيرفر تحط role=authenticated على الحساب، من غيرها
+  /// سوبابيز بيرفض التوكن ويقول permission denied.
+  static Future<void> _firebaseClaim(String idToken) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final res = await http
+            .post(
+              Uri.parse('${Api.base}$_claimPath'),
+              headers: {
+                'Authorization': 'Bearer $idToken',
+                'Content-Type': 'application/json',
+              },
+              body: '{}',
+            )
+            .timeout(_timeout);
+        if (res.statusCode >= 200 && res.statusCode < 300) return;
+      } catch (_) {
+        // بنجرب تاني مرة واحدة.
+      }
+      if (attempt == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+      }
+    }
+    throw ApiException('مش قادرين نجهز الحساب على السيرفر. جرب تاني.',
+        code: 'claim_failed');
+  }
+
+  static Future<Map<String, dynamic>> _firebaseRefreshTokens(
+      String refreshToken) {
+    return _fbJson(
+      _fbRefreshUrl,
+      {'grant_type': 'refresh_token', 'refresh_token': refreshToken},
+      form: true,
+    );
+  }
+
+  static Future<void> _saveFirebaseSession({
+    required String accessToken,
+    required String refreshToken,
+    required String userId,
+    required String email,
+    required int expiresIn,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final session = {
+      'access_token': accessToken,
+      'refresh_token': refreshToken,
+      'expires_at':
+          DateTime.now().millisecondsSinceEpoch ~/ 1000 + expiresIn - 60,
+      'user_id': userId,
+      'email': email,
+    };
+    await prefs.setString(_sessionKey, jsonEncode(session));
+    await prefs.setBool(_fbSessionKey, true);
+  }
+
+  /// بنسجل صف البروفايل على السيرفر (دالة register_profile بتعمل ده آمن
+  /// وبترجع الصف الموجود لو كان موجود) وبنجيب الـuuid بتاعه.
+  static Future<String> _registerProfile({
+    required String token,
+    required String name,
+    required String phone,
+  }) async {
+    late http.Response res;
+    try {
+      res = await http
+          .post(
+            Uri.parse('${Api.base}/rest/v1/rpc/register_profile'),
+            headers: {..._headers, 'Authorization': 'Bearer $token'},
+            body: jsonEncode({
+              'p_full_name': name.isEmpty ? null : name,
+              'p_phone': phone.isEmpty ? null : phone,
+            }),
+          )
+          .timeout(_timeout);
+    } catch (_) {
+      throw ApiException('مفيش اتصال بالسيرفر. اتأكد من النت وجرب تاني.',
+          code: 'timeout');
+    }
+    dynamic data;
+    final text = utf8.decode(res.bodyBytes);
+    try {
+      data = jsonDecode(text);
+    } catch (_) {
+      data = null;
+    }
+    if (res.statusCode >= 200 && res.statusCode < 300 && data is Map) {
+      if (data['ok'] == false) {
+        if ('${data['reason']}' == 'phone_taken') {
+          // arabicError بيعرض نص الرسالة زي ما هو للكود ده (مفيش كود مخصص
+          // للرقم المكرر)، فبنستخدمه عشان المستخدم يشوف السبب الحقيقي.
+          throw ApiException('الرقم ده مستخدم في حساب تاني.',
+              code: 'confirm_email');
+        }
+        throw ApiException('مش قادرين نجهز الحساب. جرب تاني.',
+            code: 'profile_failed');
+      }
+      final id = '${data['id'] ?? ''}';
+      if (id.isNotEmpty) return id;
+    }
+    throw ApiException('مش قادرين نجهز الحساب. جرب تاني.',
+        code: 'profile_failed');
+  }
+
+  static Timer? _keepAlive;
+
+  /// توكن فايربيز عمره ساعة، بنجدده قبل ما ينتهي.
+  static Future<void> refreshIfNeeded() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_fbSessionKey) != true) return;
+    final raw = prefs.getString(_sessionKey);
+    if (raw == null) return;
+    Map<String, dynamic> session;
+    try {
+      session = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return;
+    }
+    final refreshToken = '${session['refresh_token'] ?? ''}';
+    final expiresAt = (session['expires_at'] as num?)?.toInt() ?? 0;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (refreshToken.isEmpty) return;
+    if (expiresAt - now > 600) return;
+    try {
+      final data = await _firebaseRefreshTokens(refreshToken);
+      final idToken = '${data['id_token'] ?? ''}';
+      if (idToken.isEmpty) return;
+      final expiresIn = int.tryParse('${data['expires_in'] ?? '3600'}') ?? 3600;
+      session['access_token'] = idToken;
+      session['refresh_token'] = '${data['refresh_token'] ?? refreshToken}';
+      session['expires_at'] = now + expiresIn - 60;
+      await prefs.setString(_sessionKey, jsonEncode(session));
+      await Api.instance.restore();
+    } catch (_) {
+      // بنسيب الجلسة زي ما هي ونجرب تاني في اللفة الجاية.
+    }
+  }
+
+  /// بيتشغل طول ما التطبيق مفتوح: كل ١٥ دقيقة بيشوف التوكن محتاج تجديد.
+  static void startKeepAlive() {
+    _keepAlive ??= Timer.periodic(const Duration(minutes: 15), (_) {
+      unawaited(refreshIfNeeded());
+    });
   }
 
   /// إعادة إرسال رسالة تأكيد الإيميل.
