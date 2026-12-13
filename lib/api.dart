@@ -499,8 +499,10 @@ class Api {
     if (data is! List) return null;
     for (final row in data) {
       if (row is! Map) continue;
+      // PostgREST بيرجع null لو مفيش تقييم، أو [] لو العلاقة متعددة.
       final ratings = row['order_ratings'];
-      if (ratings is List && ratings.isEmpty) {
+      final rated = ratings is List ? ratings.isNotEmpty : ratings != null;
+      if (!rated) {
         return Map<String, dynamic>.from(row);
       }
     }
