@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
+import 'auth_extra.dart';
 import 'models/addresses.dart';
 import 'models/cart.dart';
 import 'models/favorites.dart';
@@ -10,6 +11,15 @@ import 'screens/home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // لو رجع من لينك تأكيد الإيميل أو من جوجل، العنوان فيه توكنات بنعمل بيها
+  // الجلسة قبل أي حاجة.
+  try {
+    if (await AuthExtra.handleRedirect()) {
+      await AuthExtra.finishRedirect();
+    }
+  } catch (_) {
+    // رابط فيه خطأ (مثلاً المستخدم رفض صلاحية جوجل) — بنكمّل عادي.
+  }
   await Api.instance.restore();
   await Cart.instance.restore();
   await Favorites.instance.restore();
