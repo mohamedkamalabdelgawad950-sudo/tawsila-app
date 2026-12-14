@@ -165,7 +165,7 @@ class _AddressDialogState extends State<_AddressDialog> {
               child: OutlinedButton.icon(
                 onPressed: _locating ? null : _useCurrentLocation,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: _orange,
+                  foregroundColor: AppColors.primaryInk,
                   side: BorderSide(color: _orange.withValues(alpha: 0.6)),
                 ),
                 icon: _locating

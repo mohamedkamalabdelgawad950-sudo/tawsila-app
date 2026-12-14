@@ -222,7 +222,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   isLabelVisible: n > 0,
                   label: Text('$n'),
                   backgroundColor: Colors.white,
-                  textColor: _orange,
+                  textColor: AppColors.primaryInk,
                   child: const Icon(Icons.shopping_cart_outlined),
                 ),
               );
@@ -280,7 +280,7 @@ class _StoreScreenState extends State<StoreScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.storefront, size: 80, color: _orange),
+            const Icon(Icons.storefront, size: 80, color: AppColors.primaryInk),
             const SizedBox(height: 16),
             Text(
               widget.store.name,
@@ -431,7 +431,10 @@ class _StoreScreenState extends State<StoreScreen> {
           color: AppColors.primarySoft,
           borderRadius: BorderRadius.circular(AppRadius.inner),
         ),
-        child: const Icon(Icons.fastfood_outlined, size: 32, color: _orange),
+        // مكان الصورة فاضي: رمادي محايد مش برتقالي، لأن ده مش عنصر براند
+        // والبرتقالي عليه كان ٢.٥٨:١ على الخوخي (تحت ٣:١)، والرمادي ٤.٣٧:١.
+        child: const Icon(Icons.fastfood_outlined,
+            size: 32, color: AppColors.textMuted),
       );
     }
     return ClipRRect(
@@ -445,7 +448,8 @@ class _StoreScreenState extends State<StoreScreen> {
           width: 88,
           height: 88,
           color: AppColors.primarySoft,
-          child: const Icon(Icons.fastfood_outlined, size: 32, color: _orange),
+          child: const Icon(Icons.fastfood_outlined,
+              size: 32, color: AppColors.textMuted),
         ),
       ),
     );

@@ -60,7 +60,7 @@ class StoreCardSmall extends StatelessWidget {
                       children: [
                         if (store.hasRating) ...[
                           const Icon(Icons.star_rounded,
-                              size: 14, color: Color(0xFFFFB300)),
+                              size: 14, color: Color(0xFFB45309)),
                           const SizedBox(width: 2),
                           Text(store.ratingText, style: AppText.captionStrong),
                         ] else
@@ -77,7 +77,7 @@ class StoreCardSmall extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11,
                                 height: 1.4,
-                                color: AppColors.primary,
+                                color: AppColors.primaryInk,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),

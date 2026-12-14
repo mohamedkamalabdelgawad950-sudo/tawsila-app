@@ -97,7 +97,7 @@ class CartScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.storefront, size: 20, color: _orange),
+              const Icon(Icons.storefront, size: 20, color: AppColors.primaryInk),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -132,7 +132,7 @@ class CartScreen extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       line.optionsLabel,
-                      style: const TextStyle(fontSize: 12, color: _orange),
+                      style: const TextStyle(fontSize: 12, color: AppColors.primaryInk),
                     ),
                   ),
                 const SizedBox(height: 2),
@@ -168,7 +168,7 @@ class CartScreen extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             onPressed: () =>
                 Cart.instance.setQty(line.key, line.qty - 1),
-            icon: const Icon(Icons.remove, size: 16, color: _orange),
+            icon: const Icon(Icons.remove, size: 16, color: AppColors.primaryInk),
           ),
           Text('${line.qty}',
               style:
@@ -177,7 +177,7 @@ class CartScreen extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             onPressed: () =>
                 Cart.instance.setQty(line.key, line.qty + 1),
-            icon: const Icon(Icons.add, size: 16, color: _orange),
+            icon: const Icon(Icons.add, size: 16, color: AppColors.primaryInk),
           ),
         ],
       ),
@@ -226,7 +226,7 @@ class CartScreen extends StatelessWidget {
           const Spacer(),
           Text(value,
               style: bold
-                  ? style.copyWith(color: _orange)
+                  ? style.copyWith(color: AppColors.primaryInk)
                   : style),
         ],
       ),

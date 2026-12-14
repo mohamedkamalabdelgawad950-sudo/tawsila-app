@@ -432,7 +432,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   onPressed: _busy ? null : () => _resend(_resendFor!),
                   child: const Text(
                     'ابعتلي رسالة التأكيد تاني',
-                    style: TextStyle(color: _orange),
+                    style: TextStyle(color: AppColors.primaryInk),
                   ),
                 ),
               ],
@@ -466,7 +466,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   _signup
                       ? 'عندك حساب بالفعل؟ سجّل دخول'
                       : 'مفيش حساب؟ اعمل حساب',
-                  style: const TextStyle(color: _orange),
+                  style: const TextStyle(color: AppColors.primaryInk),
                 ),
               ),
             ),
@@ -541,7 +541,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   }),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
-              foregroundColor: _orange,
+              foregroundColor: AppColors.primaryInk,
               side: const BorderSide(color: _orange),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),

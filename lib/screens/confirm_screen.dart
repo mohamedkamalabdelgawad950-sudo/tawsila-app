@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme.dart';
 import '../api.dart';
 import '../delivery.dart';
 
@@ -311,7 +312,7 @@ class _ConfirmScreenState extends State<ConfirmScreen> {
               fontSize: 34,
               fontWeight: FontWeight.bold,
               letterSpacing: 10,
-              color: _orange,
+              color: AppColors.primaryInk,
             ),
           ),
           const SizedBox(height: 6),

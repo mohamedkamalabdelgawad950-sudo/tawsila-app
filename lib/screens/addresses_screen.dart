@@ -128,7 +128,7 @@ class AddressesScreen extends StatelessWidget {
       child: ListTile(
         leading: Icon(
           address.isDefault ? Icons.star : Icons.location_on_outlined,
-          color: _orange,
+          color: AppColors.primaryInk,
         ),
         title: Row(
           children: [
@@ -148,7 +148,7 @@ class AddressesScreen extends StatelessWidget {
                   'افتراضي',
                   style: TextStyle(
                     fontSize: 11,
-                    color: _orange,
+                    color: AppColors.primaryInk,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

@@ -138,7 +138,7 @@ class _FavoritesScreenState extends State<FavoritesScreen>
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, size: 16, color: _orange),
+          const Icon(Icons.info_outline, size: 16, color: AppColors.primaryInk),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -227,7 +227,7 @@ class _FavoritesScreenState extends State<FavoritesScreen>
             trailing: IconButton(
               tooltip: 'شيل من المفضلة',
               onPressed: () => _removeStore(favorite),
-              icon: const Icon(Icons.favorite, color: _orange),
+              icon: const Icon(Icons.favorite, color: AppColors.primaryInk),
             ),
           ),
         );
@@ -267,7 +267,7 @@ class _FavoritesScreenState extends State<FavoritesScreen>
             trailing: IconButton(
               tooltip: 'شيل من المفضلة',
               onPressed: () => _removeProduct(favorite),
-              icon: const Icon(Icons.favorite, color: _orange),
+              icon: const Icon(Icons.favorite, color: AppColors.primaryInk),
             ),
           ),
         );
@@ -284,7 +284,7 @@ class _FavoritesScreenState extends State<FavoritesScreen>
           color: const Color(0xFFFFF6EE),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: const Icon(Icons.fastfood_outlined, color: _orange),
+        child: const Icon(Icons.fastfood_outlined, color: AppColors.primaryInk),
       );
     }
     return ClipRRect(
@@ -298,7 +298,7 @@ class _FavoritesScreenState extends State<FavoritesScreen>
           width: 46,
           height: 46,
           color: const Color(0xFFFFF6EE),
-          child: const Icon(Icons.fastfood_outlined, color: _orange),
+          child: const Icon(Icons.fastfood_outlined, color: AppColors.primaryInk),
         ),
       ),
     );

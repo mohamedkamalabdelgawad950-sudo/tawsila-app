@@ -630,7 +630,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               Icon(
                                 Icons.lock_outline,
                                 size: 18,
-                                color: _orange,
+                                color: AppColors.primaryInk,
                               ),
                               SizedBox(width: 6),
                               Text(
@@ -650,7 +650,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             child: OutlinedButton(
                               onPressed: _busy ? null : _signInFirst,
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: _orange,
+                                foregroundColor: AppColors.primaryInk,
                                 side: const BorderSide(color: _orange),
                               ),
                               child: const Text('تسجيل الدخول'),
@@ -819,14 +819,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             const SizedBox(height: 6),
             Row(
               children: [
-                const Icon(Icons.delivery_dining, size: 20, color: _orange),
+                const Icon(Icons.delivery_dining, size: 20, color: AppColors.primaryInk),
                 const SizedBox(width: 8),
                 Text(
                   'رسوم التوصيل: ${money(_deliveryFee)} ج.م',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: _orange,
+                    color: AppColors.primaryInk,
                   ),
                 ),
               ],
@@ -853,7 +853,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             child: OutlinedButton.icon(
               onPressed: _locating ? null : _locate,
               style: OutlinedButton.styleFrom(
-                foregroundColor: _orange,
+                foregroundColor: AppColors.primaryInk,
                 side: const BorderSide(color: _orange),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppRadius.inner),
@@ -916,7 +916,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           ? Icons.star
                           : Icons.location_on_outlined,
                       size: 18,
-                      color: _orange,
+                      color: AppColors.primaryInk,
                     ),
                     label: Text(address.label),
                     backgroundColor: Colors.white,

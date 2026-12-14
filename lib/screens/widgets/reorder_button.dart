@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme.dart';
 
 import '../../api.dart';
 import '../../models/cart.dart';
@@ -96,7 +97,7 @@ class _ReorderButtonState extends State<ReorderButton> {
     return OutlinedButton.icon(
       onPressed: _busy ? null : _run,
       style: OutlinedButton.styleFrom(
-        foregroundColor: _orange,
+        foregroundColor: AppColors.primaryInk,
         side: const BorderSide(color: _orange),
         visualDensity: VisualDensity.compact,
       ),
