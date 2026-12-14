@@ -89,7 +89,7 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="https://accounts.google.com/gsi/client"></script>
+  <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script>
@@ -115,56 +115,50 @@
     var TAWSILA_GOOGLE_CLIENT_ID =
       '599299625649-0euattpiautvm90hdion2ddrrs9sovoq.apps.googleusercontent.com';
 
-    // بترجع توكن جوجل (JWT) من GIS. أي رفض من جوجل بيترمي بالسبب زي ما هو.
-    function tawsilaGoogleCredential() {
-      return new Promise(function (resolve, reject) {
-        if (!window.google || !google.accounts || !google.accounts.id) {
-          reject(new Error('gis_sdk_missing'));
-          return;
-        }
-        var settled = false;
-        function done(fn, value) {
-          if (settled) return;
-          settled = true;
-          fn(value);
-        }
-        google.accounts.id.initialize({
-          client_id: TAWSILA_GOOGLE_CLIENT_ID,
-          callback: function (resp) {
-            if (resp && resp.credential) {
-              done(resolve, resp.credential);
-            } else {
-              done(reject, new Error('gis_no_credential: ' + JSON.stringify(resp || {})));
-            }
-          },
-          ux_mode: 'popup',
-          auto_select: false
-        });
-        google.accounts.id.prompt(function (n) {
-          try {
-            if (n && n.isNotDisplayed && n.isNotDisplayed()) {
-              done(reject, new Error('gis_not_displayed: ' +
-                (n.getNotDisplayedReason ? n.getNotDisplayedReason() : 'unknown')));
-            } else if (n && n.isSkippedMoment && n.isSkippedMoment()) {
-              done(reject, new Error('gis_skipped: ' +
-                (n.getSkippedReason ? n.getSkippedReason() : 'unknown')));
-            }
-          } catch (e) {
-            done(reject, new Error('gis_prompt_error: ' + e));
-          }
-        });
-      });
+    // الدخول كله في دالة واحدة: بنفتح نافذة جوجل من نفس ضغطة العميل
+    // (token client)، بناخد الـid_token، وبنسجّله في فايربيز على طول.
+    // مفيش صفحة وسيطة ولا storage برّه الصفحة.
+    // بنستنى SDK جوجل لو لسه بيحمّل، بدل ما نفشل على طول أو نعطّل
+    // تحميل التطبيق نفسه.
+    async function tawsilaWaitForGis(ms) {
+      var deadline = Date.now() + (ms || 15000);
+      while (Date.now() < deadline) {
+        if (window.google && google.accounts && google.accounts.oauth2) return;
+        await new Promise(function (r) { setTimeout(r, 250); });
+      }
+      throw new Error('gis_sdk_missing');
     }
 
-    // الدخول كله: توكن من جوجل، وبعده تسجيل في فايربيز. بيرجع JSON فيه
-    // idToken، وأي رفض من فايربيز بيترمي بكوده ورسالته زي ما هما.
     window.tawsilaGoogleSignIn = async function () {
       var auth = tawsilaFirebase();
-      var googleToken = await tawsilaGoogleCredential();
+      await tawsilaWaitForGis(15000);
+      var googleIdToken = await new Promise(function (resolve, reject) {
+        var client = google.accounts.oauth2.initTokenClient({
+          client_id: TAWSILA_GOOGLE_CLIENT_ID,
+          scope: 'openid email profile',
+          callback: function (resp) {
+            if (resp && resp.error) {
+              reject(new Error('gis_token_error: ' + resp.error));
+              return;
+            }
+            if (!resp || !resp.id_token) {
+              reject(new Error('gis_no_id_token: ' +
+                JSON.stringify(resp || {}).slice(0, 200)));
+              return;
+            }
+            resolve(resp.id_token);
+          },
+          error_callback: function (err) {
+            reject(new Error('gis_error_callback: ' +
+              JSON.stringify(err || {}).slice(0, 200)));
+          }
+        });
+        client.requestAccessToken();
+      });
       var cred;
       try {
         cred = await auth.signInWithCredential(
-          firebase.auth.GoogleAuthProvider.credential(googleToken));
+          firebase.auth.GoogleAuthProvider.credential(googleIdToken));
       } catch (e) {
         throw new Error('firebase_credential_rejected: ' +
           (e && (e.code || e.message) ? (e.code + ' | ' + e.message) : String(e)));
