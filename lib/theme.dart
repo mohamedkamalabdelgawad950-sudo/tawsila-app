@@ -178,34 +178,3 @@ ThemeData buildAppTheme() {
     ),
   );
 }
-
-/// بيغمّق نص الأزرار المليانة وشريط العنوان للشاشة اللي جواه بس.
-/// مش بيلمس أي شاشة تانية ومش بيغيّر الثيم العام.
-class A11yScope extends StatelessWidget {
-  final Widget child;
-
-  const A11yScope({super.key, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final base = Theme.of(context);
-    final appBar = base.appBarTheme;
-    return Theme(
-      data: base.copyWith(
-        appBarTheme: appBar.copyWith(
-          foregroundColor: AppColors.text,
-          iconTheme: const IconThemeData(color: AppColors.text),
-          titleTextStyle: (appBar.titleTextStyle ??
-                  const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))
-              .copyWith(color: AppColors.text),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: (base.filledButtonTheme.style ?? const ButtonStyle()).copyWith(
-            foregroundColor: const WidgetStatePropertyAll(AppColors.text),
-          ),
-        ),
-      ),
-      child: child,
-    );
-  }
-}

@@ -427,9 +427,8 @@ class _StoreScreenState extends State<StoreScreen> {
         return IconButton(
           onPressed: () => _toggleItemFavorite(item),
           tooltip: saved ? 'شيل من المفضلة' : 'أضف للمفضلة',
-          visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: Icon(
             saved ? Icons.favorite : Icons.favorite_border,
             size: 20,
@@ -452,54 +451,61 @@ class _StoreScreenState extends State<StoreScreen> {
         border: AppElevation.cardBorder,
         boxShadow: AppElevation.card,
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _itemImage(item),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _itemImage(item),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        item.name,
-                        style: AppText.itemTitle.copyWith(
-                          color: enabled ? AppColors.text : AppColors.textMuted,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.itemTitle.copyWith(
+                              color:
+                                  enabled ? AppColors.text : AppColors.textMuted,
+                            ),
+                          ),
+                        ),
+                        _favoriteButton(item),
+                      ],
+                    ),
+                    if (item.description.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        item.description,
+                        style: AppText.caption,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                    if (!enabled) ...[
+                      const SizedBox(height: 6),
+                      const Text(
+                        'غير متوفر',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.redAccent,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ),
-                    _favoriteButton(item),
+                    ],
                   ],
                 ),
-                if (item.description.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    item.description,
-                    style: AppText.caption,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-                if (!enabled) ...[
-                  const SizedBox(height: 6),
-                  const Text(
-                    'غير متوفر',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.redAccent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(width: AppSpace.x2),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          const SizedBox(height: AppSpace.x2),
+          Row(
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -517,7 +523,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   Text('ج.م', style: AppText.priceUnit),
                 ],
               ),
-              const SizedBox(height: AppSpace.x2),
+              const Spacer(),
               _qtyControl(item),
             ],
           ),
@@ -629,13 +635,13 @@ class _StoreScreenState extends State<StoreScreen> {
         // عشان زرار الناقص ميشيلش من سطر غير اللي العميل شافه.
         if (qty == 0 || item.hasOptions) {
           return SizedBox(
-            height: 44,
+            height: 48,
             child: FilledButton(
               onPressed: () => _add(item),
               style: FilledButton.styleFrom(
                 backgroundColor: _orange,
                 foregroundColor: AppColors.text,
-                minimumSize: const Size(64, 44),
+                minimumSize: const Size(64, 48),
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.x4),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -648,7 +654,7 @@ class _StoreScreenState extends State<StoreScreen> {
           );
         }
         return Container(
-          height: 44,
+          height: 48,
           decoration: BoxDecoration(
             color: const Color(0xFFFFF1E5),
             borderRadius: BorderRadius.circular(10),
@@ -657,8 +663,8 @@ class _StoreScreenState extends State<StoreScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                padding: EdgeInsets.zero,
                 onPressed: () {
                   final line = Cart.instance.lines
                       .where((l) => l.name == item.name)
@@ -667,16 +673,16 @@ class _StoreScreenState extends State<StoreScreen> {
                     Cart.instance.setQty(line.key, line.qty - 1);
                   }
                 },
-                icon: const Icon(Icons.remove, size: 16, color: _orange),
+                icon: const Icon(Icons.remove, size: 18, color: AppColors.primaryInk),
               ),
               Text('$qty',
                   style: const TextStyle(
                       fontWeight: FontWeight.bold, fontSize: 14)),
               IconButton(
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                padding: EdgeInsets.zero,
                 onPressed: () => _add(item),
-                icon: const Icon(Icons.add, size: 16, color: _orange),
+                icon: const Icon(Icons.add, size: 18, color: AppColors.primaryInk),
               ),
             ],
           ),

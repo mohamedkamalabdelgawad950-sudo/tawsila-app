@@ -333,7 +333,8 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(cancelled ? Icons.close : Icons.check,
-                    size: 16, color: AppColors.text),
+                    size: 16,
+                    color: cancelled ? Colors.white : AppColors.text),
               ),
               if (!isLast)
                 Expanded(child: Container(width: 2, color: AppColors.line)),
