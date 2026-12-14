@@ -394,6 +394,14 @@ class Api {
     await _saveSession();
   }
 
+  /// بيمسح البروفايل المخزّن (ذاكرة + قرص). بيتنادى لما الجلسة تتغير عشان
+  /// ما تظهرش بيانات حساب سابق لحد ما بروفايل الحساب الحالي يتحمّل.
+  Future<void> clearCachedProfile() async {
+    _profile = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_profileKey);
+  }
+
   Future<Profile> loadProfile() async {
     final uid = userId;
     if (uid == null) throw ApiException('not_authenticated', code: 'not_authenticated');

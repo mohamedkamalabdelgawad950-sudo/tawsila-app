@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
+import '../auth_verify.dart';
+import 'verify_email_screen.dart';
 import '../delivery.dart';
 import '../location.dart';
 import '../models/cart.dart';
@@ -404,6 +406,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         return;
       }
       if (!mounted) return;
+    }
+
+    // بوابة التأكيد: قبل أي كتابة. الحساب غير المؤكد بيتصفح عادي، لكن
+    // الطلب نفسه ما بيتبعتش قبل تأكيد البريد.
+    final verifyGate = await AuthVerify.gate();
+    if (!mounted) return;
+    if (verifyGate == VerifyGate.unknown) {
+      setState(() => _error =
+          'مش عارفين نتأكد إن بريدك اتأكد دلوقتي. اتأكد من النت وجرب تاني.');
+      return;
+    }
+    if (verifyGate == VerifyGate.unverified) {
+      final verified = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => VerifyEmailScreen(
+            email: Api.instance.email ?? '',
+            fromGate: true,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (verified == true) {
+        // اتأكد: بنرجّعه لنفس الشاشة، والطلب ما اتبعتش لوحده.
+        setState(() => _error = 'بريدك اتأكد. راجع الطلب واضغط تأكيد الطلب تاني.');
+      }
+      return;
     }
 
     setState(() {

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../api.dart';
+import '../auth_verify.dart';
+import 'verify_email_screen.dart';
 import '../models/addresses.dart';
 import '../models/favorites.dart';
 import '../referral.dart';
@@ -77,6 +79,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _snack('رقم الموبايل مش صحيح. اكتبه بالأرقام.');
       return;
     }
+    // بوابة التأكيد: قبل أي تعديل على البروفايل.
+    final verifyGate = await AuthVerify.gate();
+    if (!mounted) return;
+    if (verifyGate == VerifyGate.unknown) {
+      _snack('مش عارفين نتأكد إن بريدك اتأكد دلوقتي. اتأكد من النت وجرب تاني.');
+      return;
+    }
+    if (verifyGate == VerifyGate.unverified) {
+      final verified = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => VerifyEmailScreen(
+            email: Api.instance.email ?? '',
+            fromGate: true,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (verified == true) {
+        _snack('بريدك اتأكد. اضغط حفظ تاني عشان نحفظ التغيير.');
+      }
+      return;
+    }
+
     setState(() => _saving = true);
     try {
       await Api.instance.saveProfile(fullName: name, phone: phone);
@@ -109,6 +135,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     if (ok != true) return;
+    // تغيير جلسة فعلي: الكاش بيتشال ورقم الجيل بيزيد.
+    AuthVerify.invalidateSession();
     await Api.instance.signOut();
     // بعد الخروج بنرجع لمفضلة الضيف، عشان مفضلة الحساب اللي خرج ما تفضلش معروضة.
     await Favorites.instance.restore();
