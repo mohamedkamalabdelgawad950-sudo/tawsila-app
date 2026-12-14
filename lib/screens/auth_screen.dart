@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../auth_extra.dart';
+import '../verify_return.dart';
+import '../auth_verify.dart';
+import 'verify_email_screen.dart';
 import '../auth_nav.dart';
 import '../models/addresses.dart';
 import '../models/favorites.dart';
@@ -95,6 +98,8 @@ class _AuthScreenState extends State<AuthScreen> {
           email: email,
           password: pass,
         );
+        // جلسة جديدة بعد التسجيل: أي كاش تحقق قديم ما يبقاش صالح.
+        AuthVerify.invalidateSession();
         // الكود بيتحفظ بس لو ده تسجيل جديد فعلًا وبإشارة موثوقة، ومربوط
         // بالـuid اللي رجع. حساب موجود بنفس الإيميل: مفيش حفظ خالص.
         if (typedCode.isNotEmpty) {
@@ -114,14 +119,86 @@ class _AuthScreenState extends State<AuthScreen> {
           });
           return;
         }
+        // حساب فايربيز: البريد لازم يتأكد قبل أي استخدام.
+        if (await AuthVerify.needsVerification()) {
+          if (!mounted) return;
+          setState(() => _busy = false);
+          // رسالة التأكيد الأولى: بنبعتها هنا صريحًا. مسار التسجيل الموجود
+          // مش بينادي sendOobCode، فمفيش رسالة بتتبعت لوحده.
+          var status = VerifySendStatus.sent;
+          String? sendError;
+          try {
+            await AuthVerify.sendVerificationEmail();
+          } catch (e) {
+            status = VerifySendStatus.failed;
+            sendError = arabicError(e);
+          }
+          if (!mounted) return;
+          final ok = await Navigator.push<bool>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => VerifyEmailScreen(
+                email: email,
+                initialStatus: status,
+                initialError: sendError,
+              ),
+            ),
+          );
+          if (!mounted) return;
+          if (ok != true) {
+            // العميل رجع من غير تأكيد: بنهيّئ حسابه صح (جلسة + بروفايل
+            // الحساب الحالي + مفضلته وعناوينه) من غير أي إرسال إحالة.
+            final outcome = await afterVerifyReturn(
+              restoreSession: () => Api.instance.restore(),
+              clearCachedProfile: () => Api.instance.clearCachedProfile(),
+              loadProfile: () => Api.instance.loadProfile(),
+              restoreFavorites: () => Favorites.instance.restore(),
+              restoreAddresses: () => Addresses.instance.restore(),
+              saveReferralLocally: () async {
+                if (typedCode.isEmpty) return;
+                await Referral.rememberForNewSignup(
+                  code: typedCode,
+                  isNewUser: result.isNewUser,
+                  signalKnown: result.signalKnown,
+                  userId: result.userId,
+                );
+              },
+            );
+            if (!mounted) return;
+            unawaited(Favorites.instance.syncWithAccount());
+            unawaited(Addresses.instance.syncWithAccount());
+            setState(() {
+              _busy = false;
+              _signup = false; // مش تسجيل جديد تاني
+            });
+            if (!outcome.profileReady) {
+              // بروفايله لسه بيتجهز: حالة انتظار صريحة، من غير بيانات
+              // حساب تاني ومن غير ما نرغّمه على تسجيل جديد.
+              setState(() => _notice =
+                  'حسابك اتسجل بالفعل، وبروفايله لسه بيتجهز. '
+                  'استنى لحظة وجرب تاني — بريدك لسه محتاج تأكيد.');
+              return;
+            }
+            // يخرج من فورم التسجيل ويتصفح كحساب داخل لكن بريده مش مؤكد.
+            Navigator.pop(context, true);
+            return;
+          }
+        }
       } else {
         await AuthExtra.signIn(email, pass);
+        // جلسة جديدة: أي كاش تحقق قديم ما يبقاش صالح.
+        AuthVerify.invalidateSession();
       }
       // الجلسة اتخزنت في الملف، بنخلي Api يحمّلها ويقرا البروفايل.
       await Api.instance.restore();
       await Api.instance.loadProfile();
-      // لو فيه كود إحالة معلّق لنفس الحساب ده، بيتسجل دلوقتي.
-      await Referral.applyPending();
+      // كود الإحالة بيتسجل بس لو الحساب مؤكد. حساب فايربيز لسه ما أكدش
+      // بريده: مفيش إرسال خالص (الكود بيفضل محفوظ لحد التأكيد).
+      final referralGate = await AuthVerify.gate();
+      if (referralGate == VerifyGate.verified ||
+          referralGate == VerifyGate.notRequired) {
+        await Referral.applyPending();
+      }
       if (!mounted) return;
       // مفضلة وعناوين الحساب اللي دخل دلوقتي، ومزامنتهم في الخلفية.
       await Favorites.instance.restore();
