@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:flutter/services.dart';
+
 import '../api.dart';
 import '../auth_verify.dart';
 import '../theme.dart';
@@ -77,7 +80,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _snack('اكتب اسمك الأول.');
       return;
     }
-    if (phone.isNotEmpty && phone.replaceAll(RegExp(r'[^0-9]'), '').length < 8) {
+    if (phone.isNotEmpty &&
+        phone.replaceAll(RegExp(r'[^0-9]'), '').length < 8) {
       _snack('رقم الموبايل مش صحيح. اكتبه بالأرقام.');
       return;
     }
@@ -152,22 +156,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: buildAppTheme(),
-      child: Scaffold(
-      appBar: AppBar(
-        title: const Text('حسابي'),
-        backgroundColor: const Color(0xFFFF6B00),
-        foregroundColor: AppColors.text,
-        centerTitle: true,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Theme(
+        data: buildAppTheme(),
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('حسابي'),
+            backgroundColor: const Color(0xFFFF6B00),
+            foregroundColor: AppColors.text,
+            centerTitle: true,
+          ),
+          body: _body(),
+        ),
       ),
-      body: _body(),
-    ));
+    );
   }
 
   Widget _body() {
@@ -181,7 +191,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.person_off_outlined, size: 48, color: Colors.grey),
+              const Icon(
+                Icons.person_off_outlined,
+                size: 48,
+                color: Colors.grey,
+              ),
               const SizedBox(height: 12),
               Text(_loadError!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
@@ -197,7 +211,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
-          AppSpace.page, AppSpace.page, AppSpace.page, AppSpace.x8),
+        AppSpace.page,
+        AppSpace.page,
+        AppSpace.page,
+        AppSpace.x8,
+      ),
       children: [
         Center(
           child: Column(
@@ -221,7 +239,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 4),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.primarySoft,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -256,15 +277,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
-                  ],
-                  decoration: const InputDecoration(
-                    labelText: 'رقم الموبايل',
-                    prefixIcon: Icon(Icons.phone_outlined),
+                KeyboardActions.done(
+                  enabled: defaultTargetPlatform == TargetPlatform.iOS,
+                  child: TextField(
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'رقم الموبايل',
+                      prefixIcon: Icon(Icons.phone_outlined),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -316,9 +340,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   listenable: Addresses.instance,
                   builder: (context, _) {
                     final count = Addresses.instance.count;
-                    return Text(count == 0
-                        ? 'احفظ عنوانك واختاره بضغطة وقت الطلب'
-                        : '$count عنوان محفوظ');
+                    return Text(
+                      count == 0
+                          ? 'احفظ عنوانك واختاره بضغطة وقت الطلب'
+                          : '$count عنوان محفوظ',
+                    );
                   },
                 ),
                 trailing: const Icon(Icons.chevron_left),
@@ -354,7 +380,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 leading: const Icon(Icons.logout, color: Colors.red),
                 title: const Text(
                   'تسجيل الخروج',
-                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: Colors.red,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 onTap: _logout,
               ),
