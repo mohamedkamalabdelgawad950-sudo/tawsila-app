@@ -1,0 +1,44 @@
+# Tawsila database migrations
+
+Applied in numeric order. Verified the only way that counts: a database rebuilt from
+`tawsila-dump-20261214-0153.dump` plus the files below is indistinguishable from live on
+tables, views, columns, constraints, indexes, triggers, policies and row-level-security flags.
+
+## Two groups
+
+**0001-0009, 0025-0033: replay these.** They are the work done after that dump was taken
+(the Firebase auth migration, the coupon security fix, the complaint features, the fee model).
+On the dump: `psql -f` each in order. Result on 2026-12-14: **0 diff lines**, on policies,
+functions, columns, tables, views, constraints, indexes, triggers, RLS flags and settings.
+
+**0010-0024: the record of earlier work, do not replay onto the dump.** Their effects are
+already inside the dump. 0010 is not idempotent and fails if re-run on a database that has it.
+
+## What each file does
+- 0001 current_uid() reads the token subject and never casts a non-uuid (Firebase) id to uuid.
+- 0002 register_profile, my_referral_code, is_platform_admin onto current_uid().
+- 0003 every function still calling auth.uid() rewritten (idempotent loop).
+- 0004 every public row policy onto current_uid() (idempotent loop).
+- 0005 the storage delete policy, plus a fix for a folder-name bug that blocked merchants.
+- 0006 eleven public foreign keys to auth.users dropped (account deletion now in code).
+- 0007 row level security enabled on coupon_redemptions, which was leaking every customer's.
+- 0008 coupons policies identify the merchant by owner_id with the phone fallback.
+- 0009 delete_account(): dependents removed, orders kept with personal fields detached.
+- 0025 complaint_replies table, merchant_complaints, complaint_reply, complaint_close.
+- 0026 the three orders fee columns the fee-model work assumed existed.
+- 0027 an earlier, partial fee-model file from the other side (superseded by 0030, kept for the record).
+- 0028 complaints.filed_by and merchant_file_complaint; merchant inbox reports filed_by.
+- 0029 RECONSTRUCTED FROM LIVE, not anyone's intent: orders_business view, stores.is_test,
+  store_is_test(), settlement_save().
+- 0030 the other side's complete fee-model SQL.
+- 0032 the complaint's own filer can read the replies on their complaint, guarded by filed_by.
+- 0033 visibility for complaint replies moved into the definer function can_read_complaint();
+  without it the policy's subquery ran as the caller and only the admin could ever read a reply.
+- 0031 text representation only: settings_save stores the rate as `0.050000`, a dump taken
+  before that call holds `0.05`. Same number; this makes the text match so the comparison
+  shows zero lines. No-op on live and on a second run.
+
+## Before a restore
+The dump does not contain the auth schema. A restore needs: PostgreSQL client 17.12, a stub
+auth schema with auth.users and the auth.uid/jwt/role stubs, the 16 auth.users rows, the
+supabase_realtime publication, and the anon/authenticated/service_role roles.
