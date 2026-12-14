@@ -94,7 +94,9 @@
   <script>
     // الدخول بجوجل عن طريق فايربيز. بترجع JSON فيه التوكنات، والتطبيق
     // بيكمّل بنفس مساره (claim ثم بروفايل ثم جلسة).
-    window.tawsilaGoogleSignIn = async function () {
+    // الدخول بجوجل بالتحويل: الصفحة بتروح لجوجل وبترجع. مفيش نافذة منبثقة
+    // عشان مفيش opener يضيع.
+    function tawsilaFirebase() {
       if (!window.firebase || !firebase.auth) {
         throw new Error('firebase_sdk_missing');
       }
@@ -105,15 +107,30 @@
           projectId: 'tawsila-8a888'
         });
       }
+      return firebase.auth();
+    }
+
+    // بتبدأ التحويل. لو رجعت لأي سبب من غير ما تحوّل، دي غلطة.
+    window.tawsilaGoogleSignIn = async function () {
+      var auth = tawsilaFirebase();
       var provider = new firebase.auth.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
-      var cred = await firebase.auth().signInWithPopup(provider);
-      var idToken = await cred.user.getIdToken();
-      return JSON.stringify({
-        idToken: idToken,
-        refreshToken: cred.user.refreshToken || ''
-      });
+      await auth.signInWithRedirect(provider);
+      throw new Error('google_redirect_did_not_navigate');
     };
+
+    // بتتنادى أول ما التطبيق يقوم بعد الرجوع من جوجل. بترجع JSON فيه
+    // idToken، أو نص فاضي لو مفيش تحويل راجع.
+    window.tawsilaGoogleRedirectResult = async function () {
+      var auth = tawsilaFirebase();
+      var cred = await auth.getRedirectResult();
+      if (!cred || !cred.user) {
+        return '';
+      }
+      var idToken = await cred.user.getIdToken();
+      return JSON.stringify({ idToken: idToken });
+    };
+
     // توكن جديد للحساب الحالي. التطبيق بيستخدمه لتجديد جلسة فايربيز،
     // لأن نسخة الويب مش بتدّي refresh token.
     window.tawsilaGoogleIdToken = async function () {
