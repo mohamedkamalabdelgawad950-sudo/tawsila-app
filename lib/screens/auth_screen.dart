@@ -281,10 +281,14 @@ class _AuthScreenState extends State<AuthScreen> {
         });
       }
     } catch (e) {
+      // التفاصيل التقنية في الكونسول بس، واللي على الشاشة جملة يفهمها العميل.
+      debugPrint('google sign-in failed: $e');
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = arabicError(e);
+        _error = (e is ApiException && e.code.startsWith('google_'))
+            ? 'الدخول بجوجل مش شغال دلوقتي. جرّب تاني بعد شوية، أو كمّل بالإيميل وكلمة السر.'
+            : arabicError(e);
       });
     }
   }
