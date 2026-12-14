@@ -222,7 +222,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   isLabelVisible: n > 0,
                   label: Text('$n'),
                   backgroundColor: Colors.white,
-                  textColor: _orange,
+                  textColor: AppColors.primaryInk,
                   child: const Icon(Icons.shopping_cart_outlined),
                 ),
               );
@@ -280,7 +280,7 @@ class _StoreScreenState extends State<StoreScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.storefront, size: 80, color: _orange),
+            const Icon(Icons.storefront, size: 80, color: AppColors.primaryInk),
             const SizedBox(height: 16),
             Text(
               widget.store.name,
