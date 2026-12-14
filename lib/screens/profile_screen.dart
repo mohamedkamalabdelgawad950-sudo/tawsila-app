@@ -8,6 +8,7 @@ import '../models/favorites.dart';
 import '../referral.dart';
 import 'addresses_screen.dart';
 import 'auth_screen.dart';
+import 'complaints_screen.dart';
 import 'widgets/referral_card.dart';
 
 /// إصدار التطبيق اللي بيظهر في الإعدادات (مطابق لـpubspec: 1.0.0+1).
@@ -324,6 +325,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const AddressesScreen()),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.report_problem_outlined),
+                title: const Text('الشكاوى'),
+                subtitle: const Text('شكوى على طلب، ومتابعة رد المتجر'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ComplaintsScreen()),
                 ),
               ),
               ListTile(
