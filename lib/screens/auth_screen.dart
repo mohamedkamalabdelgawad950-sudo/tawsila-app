@@ -6,6 +6,7 @@ import 'package:keyboard_actions/keyboard_actions.dart';
 
 import '../api.dart';
 import '../auth_extra.dart';
+import '../auth_google.dart';
 import '../verify_return.dart';
 import '../auth_verify.dart';
 import 'verify_email_screen.dart';
@@ -246,6 +247,21 @@ class _AuthScreenState extends State<AuthScreen> {
       _busy = true;
     });
     try {
+      // ١) فايربيز بجوجل: الحساب جاي من جوجل ومتأكد، فمش محتاج رسالة تأكيد.
+      final tokens = await googleFirebaseTokens();
+      if (tokens.isNotEmpty) {
+        final ok = await AuthExtra.completeFirebaseGoogle(tokens);
+        if (ok) {
+          AuthVerify.invalidateSession();
+          await AuthExtra.finishRedirect();
+          if (!mounted) return;
+          setState(() => _busy = false);
+          Navigator.pop(context, true);
+          return;
+        }
+      }
+      // ٢) المسار القديم (سوبابيز) — سايبينه شغال لحد ما فايربيز يتثبت
+      // على حسابات حقيقية.
       final enabled = await AuthExtra.googleEnabled();
       if (!enabled) {
         if (!mounted) return;
