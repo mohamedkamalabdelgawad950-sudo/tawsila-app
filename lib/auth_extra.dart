@@ -339,10 +339,6 @@ class AuthExtra {
     return completeFirebaseGoogle(tokens);
   }
 
-  /// رسالة فشل الدخول اللي ظهرت وقت تشغيل التطبيق (مثلاً تحويل جوجل
-  /// اللي مارجعش). الشاشة بتعرضها مرة واحدة وبعدها بتتفضّى.
-  static String? startupError;
-
   static Future<bool> completeFirebaseGoogle(String tokensJson) async {
     if (tokensJson.isEmpty) return false;
     Map<String, dynamic> data;
