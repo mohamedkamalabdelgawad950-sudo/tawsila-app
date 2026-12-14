@@ -15,7 +15,11 @@ class AuthScreen extends StatefulWidget {
   /// رقم الموبايل اللي العميل كتبه في صفحة الطلب، عشان ميكتبهوش تاني.
   final String initialPhone;
 
-  const AuthScreen({super.key, this.initialPhone = ''});
+  /// بتتنادى لما الشاشة تكون أول شاشة في التطبيق (بوابة الدخول): مفيش
+  /// صفحة تحتها نقفلها، فالبوابة هي اللي بتفتح الرئيسية.
+  final VoidCallback? onSignedIn;
+
+  const AuthScreen({super.key, this.initialPhone = '', this.onSignedIn});
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -180,7 +184,7 @@ class _AuthScreenState extends State<AuthScreen> {
               return;
             }
             // يخرج من فورم التسجيل ويتصفح كحساب داخل لكن بريده مش مؤكد.
-            Navigator.pop(context, true);
+            _finish();
             return;
           }
         }
@@ -206,7 +210,7 @@ class _AuthScreenState extends State<AuthScreen> {
       unawaited(Favorites.instance.syncWithAccount());
       unawaited(Addresses.instance.syncWithAccount());
       if (!mounted) return;
-      Navigator.pop(context, true);
+      _finish();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -217,6 +221,16 @@ class _AuthScreenState extends State<AuthScreen> {
         }
       });
     }
+  }
+
+  /// خلص الدخول: بنبلّغ البوابة لو الشاشة هي أول شاشة، وإلا بنقفل زي الأول.
+  void _finish() {
+    final done = widget.onSignedIn;
+    if (done != null) {
+      done();
+      return;
+    }
+    Navigator.pop(context, true);
   }
 
   Future<void> _google() async {
