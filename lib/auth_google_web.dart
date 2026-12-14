@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'dart:js_interop';
 
-/// دالة معرّفة في web/index.html: بتفتح نافذة جوجل بتاعة فايربيز وبترجع
-/// JSON فيه idToken و refreshToken.
+/// بتبدأ التحويل لجوجل. مفيش نافذة منبثقة.
 @JS('tawsilaGoogleSignIn')
 external JSPromise<JSString> _signIn();
 
-/// دالة معرّفة في web/index.html: بترجع توكن جديد للحساب الحالي من SDK،
-/// وبترفض لو مفيش حساب داخل.
+/// نتيجة التحويل بعد الرجوع من جوجل.
+@JS('tawsilaGoogleRedirectResult')
+external JSPromise<JSString> _redirectResult();
+
+/// توكن جديد للحساب الحالي من SDK، لتجديد جلسة فايربيز.
 @JS('tawsilaGoogleIdToken')
 external JSPromise<JSString> _idToken();
 
@@ -14,8 +17,7 @@ external JSPromise<JSString> _idToken();
 @JS('console.error')
 external void _consoleError(JSString message);
 
-/// بترجع نص JSON زي {"idToken": "...", "refreshToken": "..."}.
-/// أي فشل بيترمي للي فوق بالسبب، ومش بيترجع نص فاضي في صمت.
+/// بتبدأ التحويل لجوجل. لو رجعت من غير ما تحوّل، بنرمي بالسبب.
 Future<String> googleFirebaseTokens() async {
   try {
     final result = await _signIn().toDart;
@@ -26,6 +28,23 @@ Future<String> googleFirebaseTokens() async {
     return text;
   } catch (e) {
     final message = 'google_signin_failed: $e';
+    _consoleError(message.toJS);
+    throw StateError(message);
+  }
+}
+
+/// نتيجة التحويل الراجعة من جوجل. نص فاضي معناه مفيش تحويل راجع (زيارة
+/// عادية للتطبيق). لو عدّى الوقت من غير رد، بنرمي timeout بدل ما الشاشة
+/// تفضل على اللودر.
+Future<String> googleRedirectTokens() async {
+  try {
+    final result = await _redirectResult().toDart.timeout(
+          const Duration(seconds: 20),
+          onTimeout: () => throw StateError('google_redirect_timeout'),
+        );
+    return result.toDart;
+  } catch (e) {
+    final message = 'google_redirect_failed: $e';
     _consoleError(message.toJS);
     throw StateError(message);
   }
