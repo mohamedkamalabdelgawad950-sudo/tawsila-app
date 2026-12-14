@@ -54,13 +54,6 @@ class _AuthScreenState extends State<AuthScreen> {
   void initState() {
     super.initState();
     _phone.text = widget.initialPhone;
-    // لو الدخول بجوجل فشل وقت تشغيل التطبيق (تحويل رجع من غير نتيجة)،
-    // بنعرض السبب هنا مرة واحدة بدل ما العميل يشوف شاشة ساكتة.
-    final startup = AuthExtra.startupError;
-    if (startup != null && startup.isNotEmpty) {
-      AuthExtra.startupError = null;
-      _error = startup;
-    }
   }
 
   @override
