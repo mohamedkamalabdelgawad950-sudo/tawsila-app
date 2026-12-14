@@ -195,7 +195,7 @@ class _StoreScreenState extends State<StoreScreen> {
       appBar: AppBar(
         title: Text(widget.store.name),
         backgroundColor: _orange,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.text,
         actions: [
           ListenableBuilder(
             listenable: Favorites.instance,
@@ -429,7 +429,7 @@ class _StoreScreenState extends State<StoreScreen> {
           tooltip: saved ? 'شيل من المفضلة' : 'أضف للمفضلة',
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 36, minHeight: 32),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           icon: Icon(
             saved ? Icons.favorite : Icons.favorite_border,
             size: 20,
@@ -629,13 +629,13 @@ class _StoreScreenState extends State<StoreScreen> {
         // عشان زرار الناقص ميشيلش من سطر غير اللي العميل شافه.
         if (qty == 0 || item.hasOptions) {
           return SizedBox(
-            height: 36,
+            height: 44,
             child: FilledButton(
               onPressed: () => _add(item),
               style: FilledButton.styleFrom(
                 backgroundColor: _orange,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(0, 36),
+                foregroundColor: AppColors.text,
+                minimumSize: const Size(64, 44),
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.x4),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -648,7 +648,7 @@ class _StoreScreenState extends State<StoreScreen> {
           );
         }
         return Container(
-          height: 32,
+          height: 44,
           decoration: BoxDecoration(
             color: const Color(0xFFFFF1E5),
             borderRadius: BorderRadius.circular(10),
@@ -658,6 +658,7 @@ class _StoreScreenState extends State<StoreScreen> {
             children: [
               IconButton(
                 visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () {
                   final line = Cart.instance.lines
                       .where((l) => l.name == item.name)
@@ -673,6 +674,7 @@ class _StoreScreenState extends State<StoreScreen> {
                       fontWeight: FontWeight.bold, fontSize: 14)),
               IconButton(
                 visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () => _add(item),
                 icon: const Icon(Icons.add, size: 16, color: _orange),
               ),

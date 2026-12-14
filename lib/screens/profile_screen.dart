@@ -163,7 +163,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       appBar: AppBar(
         title: const Text('حسابي'),
         backgroundColor: const Color(0xFFFF6B00),
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.text,
         centerTitle: true,
       ),
       body: _body(),
@@ -278,7 +278,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: AppColors.text,
                             ),
                           )
                         : const Text('حفظ التعديلات'),
