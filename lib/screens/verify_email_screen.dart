@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../auth_extra.dart';
 import '../auth_verify.dart';
 import '../models/addresses.dart';
 import '../models/favorites.dart';
@@ -94,6 +95,16 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
             'واضغط اللينك، وبعدين ارجع هنا واضغط "تحققت من البريد".');
         return;
       }
+      // التوكن اللي في إيدنا اتولد قبل التأكيد، فممكن يكون لسه شايل
+      // email_verified=false. بنجدد الجلسة دلوقتي، قبل أي طلب، عشان
+      // السيرفر يشوف الحالة الجديدة فورًا. لو فشل التجديد، التحقق اللي
+      // تحت هيمنع الإرسال بدل ما يعدي بحالة قديمة.
+      try {
+        await AuthExtra.refreshCurrentSession();
+      } catch (_) {
+        // التحقق اللي تحت بيغطي الحالة دي.
+      }
+
       // الجلسة اللي اتأكدت: بنسجّل معرّف حسابها عشان نتأكد إنها هي نفسها
       // اللي هنبعت لها الإحالة.
       final verifiedAccountId = Api.instance.userId;

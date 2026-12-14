@@ -467,6 +467,28 @@ class AuthExtra {
     );
   }
 
+  /// بيجدد التوكن الحالي من فايربيز بنفس refresh token المحفوظ.
+  ///
+  /// حالة تأكيد البريد بتبقى جوّه التوكن نفسه، فالتوكن اللي اتولد قبل
+  /// التأكيد بيفضل شايل false لحد ما يتجدد. بنجدد هنا عشان السيرفر يشوف
+  /// الحالة الجديدة على طول بدل ما العميل يستنى لحد ما التوكن يتجدد لوحده.
+  static Future<void> refreshCurrentSession() async {
+    final s = Api.instance.session;
+    if (s == null || s.refreshToken.isEmpty) return;
+    if (!await firebaseEnabled()) return;
+    final fresh = await _firebaseRefreshTokens(s.refreshToken);
+    final idToken = '${fresh['id_token'] ?? ''}';
+    if (idToken.isEmpty) return;
+    await _saveFirebaseSession(
+      accessToken: idToken,
+      refreshToken: '${fresh['refresh_token'] ?? s.refreshToken}',
+      userId: s.userId,
+      email: s.email,
+      expiresIn: int.tryParse('${fresh['expires_in'] ?? '3600'}') ?? 3600,
+    );
+    await Api.instance.restore();
+  }
+
   static Future<void> _saveFirebaseSession({
     required String accessToken,
     required String refreshToken,

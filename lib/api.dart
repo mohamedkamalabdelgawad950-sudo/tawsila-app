@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'models/rated_orders.dart';
+
 /// خطأ جاي من السيرفر أو من الشبكة، مع رسالة عربية جاهزة للعرض.
 class ApiException implements Exception {
   final String message;
@@ -66,6 +68,9 @@ String arabicError(Object error) {
         return 'مش لاقيين أصناف الطلب ده. اطلب من المتجر مباشرة.';
       case 'order_not_found':
         return 'مش لاقيين الطلب ده.';
+      case 'email_not_verified':
+        return 'لازم تأكد بريدك الأول. افتح الرسالة اللي بعتناها واضغط اللينك، '
+            'وبعدين جرب تاني.';
       case 'not_authenticated':
         return 'لازم تسجل دخول تاني عشان تكمل الطلب.';
     }
@@ -183,6 +188,9 @@ class Api {
 
   /// الجلسة. أي تغيير فيها (دخول، خروج، تبديل حساب) بيتبلّغ للمستمعين.
   Session? get _session => _sessionValue;
+
+  /// نفس الجلسة، للقراءة من برة الملف (تجديد التوكن بعد تأكيد البريد).
+  Session? get session => _sessionValue;
 
   set _session(Session? value) {
     final before = _sessionValue?.userId;
@@ -497,11 +505,55 @@ class Api {
     if (!force &&
         hit != null &&
         DateTime.now().difference(hit.at) < _menuCacheTtl) {
-      return hit.items;
+      // كاش: مش بنعيد الأربع طلبات، بس بنسأل عن الحاجة اللي بتتغير
+      // (السعر والمتوفر) عشان صنف خلص أو سعر اتغير ميبقاش قديم قدام العميل.
+      final refreshed = await _revalidateMenu(storeId, hit.items);
+      // بنسيب وقت التحميل الكامل زي ما هو: لو جددناه هنا، العميل اللي بيفتح
+      // المتجر كل شوية الكاش ما بيفضاشش أبدًا، وحاجات مش بتتحدث في التحديث
+      // الخفيف (أسعار الأحجام والإضافات) تفضل قديمة من غير حد.
+      _menuCache[storeId] = (at: hit.at, items: refreshed);
+      return refreshed;
     }
     final items = await _fetchMenuFromServer(storeId);
     _menuCache[storeId] = (at: DateTime.now(), items: items);
     return items;
+  }
+
+  /// تحديث خفيف للمنيو المكاش: طلب واحد صغير بدل أربعة.
+  ///
+  /// بيشيل الأصناف اللي خلصت، بيحدّث السعر، ولو ظهر صنف جديد بيخرج الكاش
+  /// كله عشان التحميل الجاي يكون كامل.
+  Future<List<Map<String, dynamic>>> _revalidateMenu(
+      String storeId, List<Map<String, dynamic>> cached) async {
+    try {
+      final rows = await _send('GET', '/rest/v1/menu_items', query: {
+        'select': 'id,price,available',
+        'store_id': 'eq.$storeId',
+        'order': 'created_at.asc',
+      }) as List;
+      final live = <String, Map<String, dynamic>>{};
+      for (final row in rows) {
+        if (row is! Map) continue;
+        live['${row['id'] ?? ''}'] = Map<String, dynamic>.from(row);
+      }
+      final kept = <Map<String, dynamic>>[];
+      for (final item in cached) {
+        final row = live['${item['id'] ?? ''}'];
+        if (row == null) continue; // الصنف اتشال من المنيو
+        if (row['available'] != true) continue; // خلص دلوقتي
+        final price = (row['price'] as num?)?.toDouble();
+        if (price != null) item['price'] = price;
+        kept.add(item);
+      }
+      final known = cached.map((e) => '${e['id'] ?? ''}').toSet();
+      final appeared = live.entries.any(
+          (e) => !known.contains(e.key) && e.value['available'] == true);
+      if (appeared) _menuCache.remove(storeId);
+      return kept;
+    } catch (_) {
+      // لو التحديث الخفيف فشل، بنعرض الكاش زي ما هو بدل ما نعطّل المتجر.
+      return cached;
+    }
   }
 
   /// بيتنادى بعد أي تعديل في المنيو من صاحب المتجر أو لما نطلب تحديث.
@@ -688,8 +740,11 @@ class Api {
       'limit': '5',
     });
     if (data is! List) return null;
+    await RatedOrders.instance.ensureLoaded();
     for (final row in data) {
       if (row is! Map) continue;
+      // طلب قيّمناه من الجهاز ده مش بنسأل عنه تاني.
+      if (RatedOrders.instance.contains('${row['id'] ?? ''}')) continue;
       // PostgREST بيرجع null لو مفيش تقييم، أو [] لو العلاقة متعددة.
       final ratings = row['order_ratings'];
       final rated = ratings is List ? ratings.isNotEmpty : ratings != null;
@@ -702,11 +757,23 @@ class Api {
 
   /// تقييم الطلب بعد التسليم. السيرفر بيرفض لو الطلب مش متسلّم أو اتقيّم قبل كده.
   Future<void> rateOrder(String orderId, int stars, String? comment) async {
-    await _send('POST', '/rest/v1/rpc/rate_order', auth: true, body: {
-      'p_order_id': orderId,
-      'p_stars': stars,
-      'p_comment': comment,
-    });
+    try {
+      await _send('POST', '/rest/v1/rpc/rate_order', auth: true, body: {
+        'p_order_id': orderId,
+        'p_stars': stars,
+        'p_comment': comment,
+      });
+    } on ApiException catch (e) {
+      // السيرفر بيرفض التقييم التاني بـ already_rated: يعني التقييم وصل
+      // قبل كده، فمش خطأ يستاهل نعرضه ولا نسأل العميل تاني.
+      if (e.code == 'already_rated' ||
+          e.message.toLowerCase().contains('already_rated')) {
+        await RatedOrders.instance.add(orderId);
+        return;
+      }
+      rethrow;
+    }
+    await RatedOrders.instance.add(orderId);
   }
 
   static const String _ordersSelect =

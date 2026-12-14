@@ -63,10 +63,12 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 
   /// المنيو المتاح من جدول `menu_items` للمتجر ده.
-  Future<void> loadMenu() async {
+  /// [force] بيتنادى من السحب للتحديث: بيتخطى الكاش ويجيب كل حاجة من جديد.
+  Future<void> loadMenu({bool force = false}) async {
     if (mounted) setState(() => _error = null);
     try {
-      final rows = await Api.instance.fetchMenu(widget.store.id);
+      final rows =
+          await Api.instance.fetchMenu(widget.store.id, force: force);
       final items = [for (final row in rows) MenuItem.fromRow(row)];
       if (!mounted) return;
       setState(() {
@@ -316,7 +318,7 @@ class _StoreScreenState extends State<StoreScreen> {
     final groups = _groupedItems;
 
     return RefreshIndicator(
-      onRefresh: loadMenu,
+      onRefresh: () => loadMenu(force: true),
       child: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
