@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme.dart';
 import 'package:flutter/services.dart';
 
 import '../../referral.dart';
@@ -40,7 +41,7 @@ class ReferralCard extends StatelessWidget {
           children: [
             const Row(
               children: [
-                Icon(Icons.card_giftcard, color: _orange, size: 20),
+                Icon(Icons.card_giftcard, color: AppColors.primaryInk, size: 20),
                 SizedBox(width: 8),
                 Text('كود الإحالة',
                     style:
@@ -63,7 +64,7 @@ class ReferralCard extends StatelessWidget {
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 4,
-                  color: _orange,
+                  color: AppColors.primaryInk,
                 ),
               ),
             ),
@@ -79,7 +80,7 @@ class ReferralCard extends StatelessWidget {
                   child: OutlinedButton.icon(
                     onPressed: () => _copy(context),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: _orange,
+                      foregroundColor: AppColors.primaryInk,
                       side: const BorderSide(color: _orange),
                     ),
                     icon: const Icon(Icons.copy, size: 18),
