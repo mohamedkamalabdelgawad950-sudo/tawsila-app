@@ -3,6 +3,7 @@ import '../api.dart';
 import '../models/cart.dart';
 import '../models/favorites.dart';
 import '../models/home_store.dart';
+import '../maps.dart';
 import '../models/menu_item.dart';
 import '../theme.dart';
 import '../search.dart';
@@ -322,11 +323,41 @@ class _StoreScreenState extends State<StoreScreen> {
       child: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
+          _storeLocationBar(),
           for (final group in groups) ...[
             _categoryHeader(group.key, group.value.length),
             for (final item in group.value) _menuItemCard(item),
           ],
         ],
+      ),
+    );
+  }
+
+  /// موقع المتجر على الخريطة، وبيظهر بس لما المتجر محدد مكانه.
+  Widget _storeLocationBar() {
+    final store = widget.store;
+    if (!store.hasLocation) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpace.page, AppSpace.x2, AppSpace.page, 0),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () async {
+            final opened = await openInMaps(
+              lat: store.latitude,
+              lng: store.longitude,
+              query: store.name,
+            );
+            if (!opened && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('مش قادرين نفتح تطبيق الخرائط.')),
+              );
+            }
+          },
+          icon: const Icon(Icons.map_outlined, size: 18),
+          label: const Text('افتح في خرائط جوجل — موقع المتجر'),
+        ),
       ),
     );
   }
