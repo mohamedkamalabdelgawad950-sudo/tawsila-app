@@ -1,6 +1,6 @@
 # Tawsila database migrations
 
-Set: 36 numbered .sql files plus this README, built 2026-12-14 15:12 EET.
+Set: 37 numbered .sql files plus this README, built 2026-12-14 15:17 EET.
 If the file count does not match what you were told, you have an older tarball.
 The authoritative copy is the last commit that touches this directory: git log -1 -- supabase/migrations
 
@@ -16,6 +16,16 @@ difference, and a function whose body differs by one line shows up too. A functi
 body calls something that does not exist is created without complaint by PostgreSQL, so
 nothing else would catch a forgotten migration. The comparison catches it, not carefulness.
 Run it before trusting the set: rebuild from the dump, apply the replay set, compare.
+
+Two things the comparison does not see, so do not let them hide:
+- hash prosrc with trailing whitespace normalised, or a single trailing newline reports as a
+  difference forever and people learn to ignore the output;
+- a body-only hash does not notice a change to a function's search_path, security definer or
+  other attributes. Compare those columns too if a migration touches them.
+
+`select public.assert_place_order_guard();` checks the one invariant that a body hash cannot
+protect on its own: place_order must keep the verified-caller check. Run it after any
+migration that rewrites place_order.
 
 ## Two groups
 
@@ -50,6 +60,9 @@ already inside the dump. 0010 is not idempotent and fails if re-run on a databas
 - 0035 perf indexes: stores (name) where active, and orders (store_id, created_at desc).
 - 0036 search_menu_items() plus normalize_arabic() and the pg_trgm GIN index on the
   normalised item name; grants to anon and authenticated, and a PostgREST schema reload.
+- 0037 hardening: the guard splice repeated with a single-overload assertion and a test for
+  the function call rather than a word, plus assert_place_order_guard() and comments on both
+  functions saying the guard is mandatory and where it came from.
 - 0031 text representation only: settings_save stores the rate as `0.050000`, a dump taken
   before that call holds `0.05`. Same number; this makes the text match so the comparison
   shows zero lines. No-op on live and on a second run.
