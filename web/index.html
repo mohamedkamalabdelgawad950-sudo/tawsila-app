@@ -89,20 +89,22 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script src="https://accounts.google.com/gsi/client"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script>
     // الدخول بجوجل عن طريق فايربيز. بترجع JSON فيه التوكنات، والتطبيق
     // بيكمّل بنفس مساره (claim ثم بروفايل ثم جلسة).
-    // الدخول بجوجل بالتحويل: الصفحة بتروح لجوجل وبترجع. مفيش نافذة منبثقة
-    // عشان مفيش opener يضيع.
+    // الدخول بجوجل عن طريق Google Identity Services: بنجيب توكن جوجل
+    // من جوجل نفسها في الصفحة، وبعدين بنسجّل بيه في فايربيز. مفيش صفحة
+    // وسيطة ولا تحويل، فمفيش storage برّه الصفحة يضيع.
     function tawsilaFirebase() {
       if (!window.firebase || !firebase.auth) {
         throw new Error('firebase_sdk_missing');
       }
       if (!firebase.apps.length) {
         firebase.initializeApp({
-          apiKey: 'AIzaSyBC2-P18MTM9N1UkOb2IGNOEasKEi_2-TY',
+          apiKey: 'AIzaSyBC2-P18PTM9N1UkOb2IGNOEasKEi_2-TY',
           authDomain: 'tawsila-8a888.firebaseapp.com',
           projectId: 'tawsila-8a888'
         });
@@ -110,22 +112,62 @@
       return firebase.auth();
     }
 
-    // بتبدأ التحويل. لو رجعت لأي سبب من غير ما تحوّل، دي غلطة.
+    var TAWSILA_GOOGLE_CLIENT_ID =
+      '599299625649-0euattpiautvm90hdion2ddrrs9sovoq.apps.googleusercontent.com';
+
+    // بترجع توكن جوجل (JWT) من GIS. أي رفض من جوجل بيترمي بالسبب زي ما هو.
+    function tawsilaGoogleCredential() {
+      return new Promise(function (resolve, reject) {
+        if (!window.google || !google.accounts || !google.accounts.id) {
+          reject(new Error('gis_sdk_missing'));
+          return;
+        }
+        var settled = false;
+        function done(fn, value) {
+          if (settled) return;
+          settled = true;
+          fn(value);
+        }
+        google.accounts.id.initialize({
+          client_id: TAWSILA_GOOGLE_CLIENT_ID,
+          callback: function (resp) {
+            if (resp && resp.credential) {
+              done(resolve, resp.credential);
+            } else {
+              done(reject, new Error('gis_no_credential: ' + JSON.stringify(resp || {})));
+            }
+          },
+          ux_mode: 'popup',
+          auto_select: false
+        });
+        google.accounts.id.prompt(function (n) {
+          try {
+            if (n && n.isNotDisplayed && n.isNotDisplayed()) {
+              done(reject, new Error('gis_not_displayed: ' +
+                (n.getNotDisplayedReason ? n.getNotDisplayedReason() : 'unknown')));
+            } else if (n && n.isSkippedMoment && n.isSkippedMoment()) {
+              done(reject, new Error('gis_skipped: ' +
+                (n.getSkippedReason ? n.getSkippedReason() : 'unknown')));
+            }
+          } catch (e) {
+            done(reject, new Error('gis_prompt_error: ' + e));
+          }
+        });
+      });
+    }
+
+    // الدخول كله: توكن من جوجل، وبعده تسجيل في فايربيز. بيرجع JSON فيه
+    // idToken، وأي رفض من فايربيز بيترمي بكوده ورسالته زي ما هما.
     window.tawsilaGoogleSignIn = async function () {
       var auth = tawsilaFirebase();
-      var provider = new firebase.auth.GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      await auth.signInWithRedirect(provider);
-      throw new Error('google_redirect_did_not_navigate');
-    };
-
-    // بتتنادى أول ما التطبيق يقوم بعد الرجوع من جوجل. بترجع JSON فيه
-    // idToken، أو نص فاضي لو مفيش تحويل راجع.
-    window.tawsilaGoogleRedirectResult = async function () {
-      var auth = tawsilaFirebase();
-      var cred = await auth.getRedirectResult();
-      if (!cred || !cred.user) {
-        return '';
+      var googleToken = await tawsilaGoogleCredential();
+      var cred;
+      try {
+        cred = await auth.signInWithCredential(
+          firebase.auth.GoogleAuthProvider.credential(googleToken));
+      } catch (e) {
+        throw new Error('firebase_credential_rejected: ' +
+          (e && (e.code || e.message) ? (e.code + ' | ' + e.message) : String(e)));
       }
       var idToken = await cred.user.getIdToken();
       return JSON.stringify({ idToken: idToken });
