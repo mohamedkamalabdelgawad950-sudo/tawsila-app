@@ -7,6 +7,7 @@ import '../models/cart.dart';
 import '../models/favorites.dart';
 import '../models/home_highlights.dart';
 import '../models/home_store.dart';
+import '../theme.dart';
 import '../search.dart';
 import 'cart_screen.dart';
 import 'auth_screen.dart';
@@ -195,7 +196,9 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    return Scaffold(
+    return Theme(
+      data: buildAppTheme(),
+      child: Scaffold(
       body: SafeArea(
         child: Column(
           children: [
@@ -216,22 +219,23 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   Widget _header() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      padding: const EdgeInsets.fromLTRB(AppSpace.page, AppSpace.x3, AppSpace.x1, 0),
       child: Row(
         children: [
-          const Text('🛵', style: TextStyle(fontSize: 26)),
-          const SizedBox(width: 8),
+          const Text('🛵', style: TextStyle(fontSize: 24)),
+          const SizedBox(width: AppSpace.x2),
           const Text(
             'توصيلة',
             style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFFFF6B00),
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primary,
+              height: 1.2,
             ),
           ),
           const Spacer(),

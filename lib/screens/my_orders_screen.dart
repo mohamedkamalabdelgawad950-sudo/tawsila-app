@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../models/order_item.dart';
+import '../theme.dart';
 import 'widgets/rate_store_dialog.dart';
 import 'widgets/reorder_button.dart';
 
@@ -112,7 +113,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: buildAppTheme(),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('طلباتي'),
         backgroundColor: _orange,
@@ -122,7 +125,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         ],
       ),
       body: _buildBody(),
-    );
+    ));
   }
 
   Widget _buildBody() {
@@ -188,11 +191,12 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
           }
           final order = _orders[i];
           final status = '${order['status'] ?? ''}';
-          return Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: Colors.grey.shade200),
+          return Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: AppElevation.cardBorder,
+              boxShadow: AppElevation.card,
             ),
             child: Column(
               children: [
@@ -210,24 +214,40 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                   title: Text('${order['store_name'] ?? ''}'),
                   subtitle: Text(
                     '#${order['order_number'] ?? ''} · ${_timeLabel(order['created_at'] as String?)}',
+                    style: AppText.caption,
                   ),
                   trailing: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(_statusLabels[status] ?? status,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.x2, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: status == 'cancelled'
+                              ? AppColors.danger.withValues(alpha: 0.10)
+                              : (status == 'done'
+                                  ? AppColors.success.withValues(alpha: 0.10)
+                                  : AppColors.primarySoft),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Text(
+                          _statusLabels[status] ?? status,
                           style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 11,
+                            height: 1.4,
+                            fontWeight: FontWeight.w700,
                             color: status == 'cancelled'
-                                ? Colors.red.shade600
+                                ? AppColors.danger
                                 : (status == 'done'
-                                    ? Colors.green.shade700
-                                    : _orange),
-                          )),
-                      const SizedBox(height: 2),
+                                    ? AppColors.success
+                                    : AppColors.primary),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
                       Text('${order['total'] ?? 0} ج.م',
-                          style: const TextStyle(fontSize: 13)),
+                          style: AppText.price.copyWith(fontSize: 14)),
                     ],
                   ),
                 ),
@@ -274,6 +294,55 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
     rows.sort((a, b) => '${a['happened_at'] ?? ''}'
         .compareTo('${b['happened_at'] ?? ''}'));
     return rows;
+  }
+
+
+  /// صف واحد في الخط الزمني: دايرة بلون الحالة وخط واصل لحد الخطوة اللي بعدها.
+  Widget _stepRow(Map<String, dynamic> step, bool isLast) {
+    final cancelled = step['status'] == 'cancelled';
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Column(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: cancelled ? AppColors.danger : AppColors.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(cancelled ? Icons.close : Icons.check,
+                    size: 16, color: Colors.white),
+              ),
+              if (!isLast)
+                Expanded(child: Container(width: 2, color: AppColors.line)),
+            ],
+          ),
+          const SizedBox(width: AppSpace.x3),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpace.x4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _stepLabels['${step['status']}'] ?? '${step['status']}',
+                    style: AppText.itemTitle,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _timeLabel(step['happened_at'] as String?),
+                    style: AppText.caption,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _refresh() async {
@@ -331,7 +400,9 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
   @override
   Widget build(BuildContext context) {
     final steps = _steps;
-    return Scaffold(
+    return Theme(
+      data: buildAppTheme(),
+      child: Scaffold(
       appBar: AppBar(
         title: Text('طلب رقم ${_order['order_number'] ?? ''}'),
         backgroundColor: _orange,
@@ -343,31 +414,59 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Row(
-            children: [
-              Text('${_order['store_name'] ?? ''}',
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold)),
-              const Spacer(),
-              Text(
-                _statusLabels[_status] ?? _status,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: _status == 'cancelled'
-                      ? Colors.red.shade600
-                      : (_status == 'done' ? Colors.green.shade700 : _orange),
+          Container(
+            padding: const EdgeInsets.all(AppSpace.x4),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: AppElevation.cardBorder,
+              boxShadow: AppElevation.card,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('${_order['store_name'] ?? ''}',
+                          style: AppText.screenTitle),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.x3, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: _status == 'cancelled'
+                            ? AppColors.danger.withValues(alpha: 0.10)
+                            : (_status == 'done'
+                                ? AppColors.success.withValues(alpha: 0.10)
+                                : AppColors.primarySoft),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Text(
+                        _statusLabels[_status] ?? _status,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          fontWeight: FontWeight.w700,
+                          color: _status == 'cancelled'
+                              ? AppColors.danger
+                              : (_status == 'done'
+                                  ? AppColors.success
+                                  : AppColors.primary),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: AppSpace.x2),
+                Text('الإجمالي ${_order['total'] ?? 0} ج.م',
+                    style: AppText.bodyMuted),
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
-          Text('الإجمالي ${_order['total'] ?? 0} ج.م',
-              style: const TextStyle(color: Colors.black54)),
           if (orderItemsFrom(_order).isNotEmpty) ...[
             const SizedBox(height: 16),
-            const Text('أصناف الطلب',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            const Text('أصناف الطلب', style: AppText.sectionTitle),
             const SizedBox(height: 8),
             for (final item in orderItemsFrom(_order))
               Padding(
@@ -377,10 +476,10 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
                     Expanded(
                       child: Text(
                           '${item.name}${item.optionsLabel.isEmpty ? '' : ' (${item.optionsLabel})'} ×${item.qty}',
-                          style: const TextStyle(fontSize: 14)),
+                          style: AppText.body),
                     ),
                     Text('${money(item.price * item.qty)} ج.م',
-                        style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                        style: AppText.price.copyWith(fontSize: 14)),
                   ],
                 ),
               ),
@@ -388,37 +487,10 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
             ReorderButton(order: _order, filled: true),
           ],
           const SizedBox(height: 18),
-          const Text('خطوات الطلب',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+          const Text('خطوات الطلب', style: AppText.sectionTitle),
           const SizedBox(height: 10),
-          for (final step in steps)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                children: [
-                  Icon(
-                    step['status'] == 'cancelled'
-                        ? Icons.cancel_outlined
-                        : Icons.check_circle,
-                    size: 18,
-                    color: step['status'] == 'cancelled'
-                        ? Colors.red.shade400
-                        : _orange,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _stepLabels['${step['status']}'] ?? '${step['status']}',
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                  ),
-                  Text(
-                    _timeLabel(step['happened_at'] as String?),
-                    style: const TextStyle(fontSize: 12.5, color: Colors.black45),
-                  ),
-                ],
-              ),
-            ),
+          for (var i = 0; i < steps.length; i++)
+            _stepRow(steps[i], i == steps.length - 1),
           if (steps.isEmpty)
             const Text('مفيش خطوات مسجلة للطلب ده.',
                 style: TextStyle(color: Colors.black45)),
@@ -427,8 +499,8 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF4E8),
-                borderRadius: BorderRadius.circular(12),
+                color: AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(AppRadius.inner),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -465,7 +537,7 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
             ),
         ],
       ),
-    );
+    ));
   }
 }
 
