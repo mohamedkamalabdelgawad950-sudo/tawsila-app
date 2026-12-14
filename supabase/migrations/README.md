@@ -1,8 +1,21 @@
 # Tawsila database migrations
 
+Set: 36 numbered .sql files plus this README, built 2026-12-14 15:12 EET.
+If the file count does not match what you were told, you have an older tarball.
+The authoritative copy is the last commit that touches this directory: git log -1 -- supabase/migrations
+
 Applied in numeric order. Verified the only way that counts: a database rebuilt from
 `tawsila-dump-20261214-0153.dump` plus the files below is indistinguishable from live on
 tables, views, columns, constraints, indexes, triggers, policies and row-level-security flags.
+
+## Why the comparison is the real guard
+
+Every function body is compared by hash against live, not just by name. That is what makes
+this set trustworthy: a function that exists on live and not in the set shows up as a
+difference, and a function whose body differs by one line shows up too. A function whose
+body calls something that does not exist is created without complaint by PostgreSQL, so
+nothing else would catch a forgotten migration. The comparison catches it, not carefulness.
+Run it before trusting the set: rebuild from the dump, apply the replay set, compare.
 
 ## Two groups
 
