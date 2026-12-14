@@ -810,31 +810,35 @@ class Api {
 
   /// أصناف المنيو الحالية لأزواج (متجر، صنف).
   ///
-  /// المفتاح `store_id|name` — عشان صنف بنفس الاسم في متجرين ما ياخدش سعر
-  /// متجر تاني. اللي مش موجود في المنيو الحالي مش بيرجع، وساعتها الشاشة
-  /// بتخفي السعر بدل ما تعرض سعر قديم.
+  /// نداء لكل متجر على حدة، ومطابقة الاسم بالحرف على العميل — مش باستعلام
+  /// بالاسم. يعني:
+  /// - صنف بنفس الاسم في متجر تاني ما بياخدش سعره ولا بيتلخبط معاه.
+  /// - علامات الترقيم في الاسم (أقواس، فواصل، نجوم، تنصيص) بتتعامل حرفيًا:
+  ///   مفيش أنماط ولا تهريب نصوص في الاستعلام.
+  /// - متجر فشل نداؤه ما بيأثرش على باقي المتاجر.
+  /// اللي مش موجود في منيو المتجر ده مش بيرجع، وساعتها الشاشة بتخفي السعر
+  /// بدل ما تعرض سعر قديم.
   Future<Map<String, Map<String, dynamic>>> menuItemsFor(
       List<({String storeId, String name})> items) async {
     if (items.isEmpty) return const {};
-    final wanted = {for (final i in items) '${i.storeId}|${i.name}'};
-    final names = items.map((i) => i.name).toSet().toList();
-    try {
+    final byStore = <String, List<({String storeId, String name})>>{};
+    for (final item in items) {
+      final id = item.storeId;
+      // معرّف فيه فاصلة أو قوس بيتخطى: مايتفسرش كجزء من الاستعلام، والصنف
+      // بيتعرض من غير سعر.
+      if (id.isEmpty || id.contains(',') || id.contains('(') || id.contains(')')) {
+        continue;
+      }
+      (byStore[id] ??= <({String storeId, String name})>[]).add(item);
+    }
+    if (byStore.isEmpty) return const {};
+    return menuItemsByStore(byStore, (storeId) async {
       final data = await _send('GET', '/rest/v1/menu_items', query: {
         'select': 'name,price,image_url,store_id',
-        'name': 'in.(${names.map((n) => '"${n.replaceAll('"', '')}"').join(',')})',
+        'store_id': 'eq.$storeId',
       });
-      if (data is! List) return const {};
-      final out = <String, Map<String, dynamic>>{};
-      for (final row in data) {
-        if (row is! Map) continue;
-        final key = '${row['store_id'] ?? ''}|${row['name'] ?? ''}';
-        if (!wanted.contains(key)) continue;
-        out[key] = Map<String, dynamic>.from(row);
-      }
-      return out;
-    } catch (_) {
-      return const {};
-    }
+      return data is List ? data : const [];
+    });
   }
 
   // ---------- PUSH ----------
@@ -987,6 +991,57 @@ class Api {
     await _send('DELETE', '/rest/v1/addresses',
         auth: true, query: {'id': 'eq.$id'});
   }
+}
+
+/// منيو كل متجر لوحده.
+///
+/// [loadRows] بيتنادى مرة لكل متجر. أي متجر فشل نداؤه بيرجّع فاضي **له بس**،
+/// وباقي المتاجر بتكمل — فمشكلة في منيو متجر ما تمنعش عرض باقي الأصناف.
+Future<Map<String, Map<String, dynamic>>> menuItemsByStore(
+  Map<String, List<({String storeId, String name})>> byStore,
+  Future<List<dynamic>> Function(String storeId) loadRows,
+) async {
+  final results = await Future.wait([
+    for (final entry in byStore.entries)
+      _menuForStore(entry.key, entry.value, loadRows),
+  ]);
+  final out = <String, Map<String, dynamic>>{};
+  for (final part in results) {
+    out.addAll(part);
+  }
+  return out;
+}
+
+Future<Map<String, Map<String, dynamic>>> _menuForStore(
+  String storeId,
+  List<({String storeId, String name})> items,
+  Future<List<dynamic>> Function(String storeId) loadRows,
+) async {
+  try {
+    return menuItemsFromRows(await loadRows(storeId), items);
+  } catch (_) {
+    // متجر واحد فشل: بيتخطى لوحده.
+    return const {};
+  }
+}
+
+/// فلترة صفوف المنيو على الأزواج المطلوبة بالحرف.
+///
+/// المفتاح `store_id|name`، والمقارنة مساواة نص كاملة: مفيش أنماط، ومفيش
+/// تجاهل لعلامات ترقيم، ومفيش خلط بين متجرين ليهم نفس اسم الصنف.
+Map<String, Map<String, dynamic>> menuItemsFromRows(
+  List<dynamic> rows,
+  List<({String storeId, String name})> items,
+) {
+  final wanted = {for (final i in items) '${i.storeId}|${i.name}'};
+  final out = <String, Map<String, dynamic>>{};
+  for (final row in rows) {
+    if (row is! Map) continue;
+    final key = '${row['store_id'] ?? ''}|${row['name'] ?? ''}';
+    if (!wanted.contains(key)) continue;
+    out[key] = Map<String, dynamic>.from(row);
+  }
+  return out;
 }
 
 /// سعر من غير أصفار زيادة: 60 -> "60" و 42.5 -> "42.5"
