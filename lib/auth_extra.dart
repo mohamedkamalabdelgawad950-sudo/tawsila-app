@@ -56,10 +56,23 @@ class AuthExtra {
       'https://securetoken.googleapis.com/v1/token?key=$_fbKey';
   static const String _claimPath = '/functions/v1/firebase-claim';
 
-  /// مسار فايربيز متاح للتجربة بس، ولما اللينك يبقى فيه ?fbtest=1.
-  /// من غير العلامة دي التسجيل والدخول بيفضلوا على سوبابيز زي الأول.
-  static bool get firebaseTestEnabled =>
-      Uri.base.queryParameters['fbtest'] == '1';
+  /// مفتاح تجربة: مسار فايربيز بيشتغل بس لما الجهاز نفسه يبقى متعلّم
+  /// بالمفتاح ده (td_fb_test = true). مش بيتفعّل من لينك، ومش بيتفعّل
+  /// لأي مستخدم عادي. التسجيل والدخول غير كده على سوبابيز زي الأول.
+  static const String _fbTestKey = 'td_fb_test';
+  static bool? _fbGateCache;
+
+  static Future<bool> firebaseEnabled() async {
+    final cached = _fbGateCache;
+    if (cached != null) return cached;
+    var on = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      on = prefs.getBool(_fbTestKey) == true;
+    } catch (_) {}
+    _fbGateCache = on;
+    return on;
+  }
 
   static Map<String, String> get _headers => {
         'apikey': Api.anonKey,
@@ -104,7 +117,7 @@ class AuthExtra {
     required String email,
     required String password,
   }) async {
-    if (!firebaseTestEnabled) {
+    if (!await firebaseEnabled()) {
       return _supabaseSignUp(
         name: name,
         phone: phone,
@@ -296,7 +309,7 @@ class AuthExtra {
       return;
     } on ApiException catch (e) {
       // مسار فايربيز مقفول غير في وضع التجربة.
-      if (!firebaseTestEnabled) rethrow;
+      if (!await firebaseEnabled()) rethrow;
       // سوبابيز رفض البيانات: يمكن يكون حساب جديد على فايربيز.
       if (!_looksLikeBadCredentials(e)) rethrow;
       try {
