@@ -15,11 +15,16 @@ Future<void> main() async {
   // لو رجع من لينك تأكيد الإيميل أو من جوجل، العنوان فيه توكنات بنعمل بيها
   // الجلسة قبل أي حاجة.
   try {
-    if (await AuthExtra.handleRedirect()) {
+    final google = await AuthExtra.completeFirebaseGoogleRedirect();
+    if (!google && await AuthExtra.handleRedirect()) {
       await AuthExtra.finishRedirect();
     }
-  } catch (_) {
-    // رابط فيه خطأ (مثلاً المستخدم رفض صلاحية جوجل) — بنكمّل عادي.
+  } catch (e) {
+    // تحويل جوجل رجع من غير نتيجة: بنقول للعميل بدل ما الشاشة تفضل على
+    // اللودر، وبنسجّل السبب في الكونسول.
+    debugPrint('google redirect failed: $e');
+    AuthExtra.startupError =
+        'الدخول بجوجل مش شغال دلوقتي. جرّب تاني بعد شوية، أو كمّل بالإيميل وكلمة السر.';
   }
   // لو الجلسة فايربيز وقربت تنتهي بنجددها قبل ما أي شاشة تقرا منها.
   try {
