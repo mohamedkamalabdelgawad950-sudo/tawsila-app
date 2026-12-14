@@ -38,6 +38,23 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _error;
   bool _deepLinkHandled = false;
 
+  /// نتيجة بحث السيرفر: معرّف المتجر -> عدد الأصناف المطابقة جواه،
+  /// ومعاها النص اللي النتيجة دي بتاعته عشان منعرضش نتيجة قديمة.
+  Map<String, int> _itemHits = const {};
+  String _hitsFor = '';
+  bool _searchBusy = false;
+  Timer? _searchDebounce;
+  int _searchSeq = 0;
+
+  /// أقل عدد حروف نسأل السيرفر عنده. حرف واحد بيطابق أغلب الكتالوج (على
+  /// الداتا الحقيقية: ٩ متاجر من ١٣)، وفهرس الـ trigram مش بيشتغل تحت ٣
+  /// حروف، فالسؤال بيبقى مسح كامل للجدول مقابل نتيجة مش مفيدة. حرفين
+  /// بيسيبوا أول حرف مكتوب من غير أي طلب، والباقي بيمشي على الفهرس.
+  static const int _minServerQueryLength = 2;
+
+  /// رسالة فشل البحث. null معناها إن آخر بحث نجح.
+  String? _searchError;
+
   @override
   void initState() {
     super.initState();
@@ -51,20 +68,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  /// المتاجر المفتوحة من جدول `stores`، وأسماء أصنافها للبحث.
+  /// المتاجر المفتوحة من جدول `stores`.
+  ///
+  /// أسماء الأصناف مش بتنزل هنا خلاص: البحث بقى على السيرفر، فمفيش داعي
+  /// ننزّل الكتالوج كله على الموبايل عشان نبحث فيه.
   Future<void> loadStores() async {
     if (mounted) setState(() => _error = null);
     try {
       final rows = await Api.instance.fetchStores();
-      final names = await Api.instance.fetchMenuNames();
       final stores = [
-        for (final row in rows)
-          HomeStore.fromRow(row,
-              productNames: names['${row['id']}'] ?? const <String>[]),
+        for (final row in rows) HomeStore.fromRow(row),
       ];
       if (!mounted) return;
       setState(() {
@@ -91,16 +109,59 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _normalizeArabic(String input) => normalizeArabic(input);
 
+  /// بحث واحد على السيرفر لكل نص، بعد ما العميل يبطّل يكتب بشوية.
+  void _onSearchChanged(String value) {
+    setState(() => _search = value);
+    _searchDebounce?.cancel();
+    final q = _normalizeArabic(value);
+    if (q.length < _minServerQueryLength) {
+      // قصير أوي على السيرفر: بنعرض اللي بيتطابق بالاسم أو التصنيف بس.
+      setState(() {
+        _itemHits = const {};
+        _hitsFor = '';
+        _searchBusy = false;
+        _searchError = null;
+      });
+      return;
+    }
+    setState(() {
+      _searchBusy = true;
+      _searchError = null;
+    });
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      unawaited(_searchItems(q));
+    });
+  }
+
+  Future<void> _searchItems(String query) async {
+    final seq = ++_searchSeq;
+    try {
+      final hits = await Api.instance.searchMenuStores(query);
+      if (!mounted || seq != _searchSeq) return;
+      setState(() {
+        _itemHits = hits;
+        _hitsFor = query;
+        _searchBusy = false;
+        _searchError = null;
+      });
+    } catch (e) {
+      // البحث فشل. لازم يبان فشل، مش «مفيش نتائج» — الاتنين قبل كده كانوا
+      // مستحيل يختلفوا لأن البحث كان محلي ومش ممكن يفشل.
+      if (!mounted || seq != _searchSeq) return;
+      setState(() {
+        _searchBusy = false;
+        _searchError = arabicError(e);
+      });
+    }
+  }
+
   bool _matchesSearch(HomeStore store, String normalizedQuery) {
     if (normalizedQuery.isEmpty) return true;
     if (_normalizeArabic(store.name).contains(normalizedQuery)) return true;
     if (_normalizeArabic(store.category).contains(normalizedQuery)) {
       return true;
     }
-    for (final p in store.productNames) {
-      if (_normalizeArabic(p).contains(normalizedQuery)) return true;
-    }
-    return false;
+    return _hitsFor == normalizedQuery && _itemHits.containsKey(store.id);
   }
 
   List<HomeStore> get _filteredStores {
@@ -205,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _header(),
             SearchBarWidget(
               controller: _searchController,
-              onChanged: (v) => setState(() => _search = v),
+              onChanged: _onSearchChanged,
             ),
             CategoryStrip(
               categories: kCategories,
@@ -351,12 +412,64 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// فشل البحث: رسالة واضحة وزرار يعيد نفس البحث.
+  Widget _searchErrorView() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.wifi_off, size: 48, color: Colors.grey),
+            const SizedBox(height: 12),
+            Text(
+              _searchError ?? 'مش عارفين ندوّر دلوقتي. اتأكد من النت وجرب تاني.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _retrySearch,
+              child: const Text('جرب تاني'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _retrySearch() {
+    final q = _normalizeArabic(_searchController.text);
+    if (q.length < _minServerQueryLength) return;
+    setState(() {
+      _searchError = null;
+      _searchBusy = true;
+    });
+    unawaited(_searchItems(q));
+  }
+
   Widget _content() {
     final isSearching = _search.trim().isNotEmpty;
 
     if (isSearching) {
       final results = _filteredStores;
       if (results.isEmpty) {
+        if (_searchBusy) {
+          // لسه بنسأل السيرفر: منقولش «مفيش نتائج» قبل ما نعرف.
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (_searchError != null) {
+          return _searchErrorView();
+        }
+        if (_normalizeArabic(_search).length < _minServerQueryLength) {
+          return ListView(
+            children: const [
+              SizedBox(height: 120),
+              Center(
+                child: Text('اكتب حرفين على الأقل عشان ندوّر في أصناف المتاجر.'),
+              ),
+            ],
+          );
+        }
         return ListView(
           children: const [
             SizedBox(height: 120),
