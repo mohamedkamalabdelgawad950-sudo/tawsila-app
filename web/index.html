@@ -114,6 +114,18 @@
         refreshToken: cred.user.refreshToken || ''
       });
     };
+    // توكن جديد للحساب الحالي. التطبيق بيستخدمه لتجديد جلسة فايربيز،
+    // لأن نسخة الويب مش بتدّي refresh token.
+    window.tawsilaGoogleIdToken = async function () {
+      if (!window.firebase || !firebase.auth) {
+        throw new Error('firebase_sdk_missing');
+      }
+      var user = firebase.auth().currentUser;
+      if (!user) {
+        throw new Error('no_current_user');
+      }
+      return await user.getIdToken(true);
+    };
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
