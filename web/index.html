@@ -89,6 +89,32 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script>
+    // الدخول بجوجل عن طريق فايربيز. بترجع JSON فيه التوكنات، والتطبيق
+    // بيكمّل بنفس مساره (claim ثم بروفايل ثم جلسة).
+    window.tawsilaGoogleSignIn = async function () {
+      if (!window.firebase || !firebase.auth) {
+        throw new Error('firebase_sdk_missing');
+      }
+      if (!firebase.apps.length) {
+        firebase.initializeApp({
+          apiKey: 'AIzaSyBC2-P18MTM9N1UkOb2IGNOEasKEi_2-TY',
+          authDomain: 'tawsila-8a888.firebaseapp.com',
+          projectId: 'tawsila-8a888'
+        });
+      }
+      var provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      var cred = await firebase.auth().signInWithPopup(provider);
+      var idToken = await cred.user.getIdToken();
+      return JSON.stringify({
+        idToken: idToken,
+        refreshToken: cred.user.refreshToken || ''
+      });
+    };
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
