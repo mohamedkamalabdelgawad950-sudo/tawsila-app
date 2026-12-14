@@ -342,7 +342,16 @@ class AuthExtra {
     }
     final idToken = '${data['idToken'] ?? ''}';
     final refreshToken = '${data['refreshToken'] ?? ''}';
-    if (idToken.isEmpty || refreshToken.isEmpty) return false;
+    if (idToken.isEmpty) {
+      throw ApiException('الدخول بجوجل رجع من غير توكن. جرّب تاني.',
+          code: 'google_no_id_token');
+    }
+    // نسخة الويب من فايربيز مش بتدّي refreshToken، والجلسة عندنا محتاجة
+    // واحد. بنقول السبب صريح بدل ما الدخول يفشل في صمت.
+    if (refreshToken.isEmpty) {
+      throw ApiException('نسخة الويب مش بترجع refresh token.',
+          code: 'google_no_refresh_token');
+    }
 
     await _firebaseClaim(idToken);
     final fresh = await _firebaseRefreshTokens(refreshToken);
