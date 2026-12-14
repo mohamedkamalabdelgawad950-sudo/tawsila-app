@@ -7,7 +7,7 @@ import 'auth_extra.dart';
 import 'models/addresses.dart';
 import 'models/cart.dart';
 import 'models/favorites.dart';
-import 'screens/home_screen.dart';
+import 'start_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -76,7 +76,8 @@ class TawsilaApp extends StatelessWidget {
         textDirection: TextDirection.rtl,
         child: child!,
       ),
-      home: const HomeScreen(),
+      // أول شاشة بتحسب لوحدها: تسجيل دخول لو مفيش جلسة، والرئيسية لو فيه.
+      home: const StartGate(),
     );
   }
 }

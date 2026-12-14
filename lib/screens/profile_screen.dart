@@ -8,8 +8,8 @@ import '../models/addresses.dart';
 import '../models/favorites.dart';
 import '../referral.dart';
 import 'addresses_screen.dart';
-import 'auth_screen.dart';
 import 'complaints_screen.dart';
+import '../start_gate.dart';
 import 'widgets/referral_card.dart';
 
 /// إصدار التطبيق اللي بيظهر في الإعدادات (مطابق لـpubspec: 1.0.0+1).
@@ -143,8 +143,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // بعد الخروج بنرجع لمفضلة الضيف، عشان مفضلة الحساب اللي خرج ما تفضلش معروضة.
     await Favorites.instance.restore();
     if (!mounted) return;
+    // بنرجع للبوابة: بعد الخروج مفيش جلسة، فهي بتعرض تسجيل الدخول،
+    // ولما يدخل تاني بتفتح الرئيسية بدل ما نقفل آخر صفحة في الستاك.
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const AuthScreen()),
+      MaterialPageRoute(builder: (_) => StartGate()),
       (route) => false,
     );
   }
