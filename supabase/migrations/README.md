@@ -6,7 +6,7 @@ tables, views, columns, constraints, indexes, triggers, policies and row-level-s
 
 ## Two groups
 
-**0001-0009, 0025-0033: replay these.** They are the work done after that dump was taken
+**0001-0009, 0025-0036: replay these.** They are the work done after that dump was taken
 (the Firebase auth migration, the coupon security fix, the complaint features, the fee model).
 On the dump: `psql -f` each in order. Result on 2026-12-14: **0 diff lines**, on policies,
 functions, columns, tables, views, constraints, indexes, triggers, RLS flags and settings.
@@ -34,6 +34,9 @@ already inside the dump. 0010 is not idempotent and fails if re-run on a databas
 - 0032 the complaint's own filer can read the replies on their complaint, guarded by filed_by.
 - 0033 visibility for complaint replies moved into the definer function can_read_complaint();
   without it the policy's subquery ran as the caller and only the admin could ever read a reply.
+- 0035 perf indexes: stores (name) where active, and orders (store_id, created_at desc).
+- 0036 search_menu_items() plus normalize_arabic() and the pg_trgm GIN index on the
+  normalised item name; grants to anon and authenticated, and a PostgREST schema reload.
 - 0031 text representation only: settings_save stores the rate as `0.050000`, a dump taken
   before that call holds `0.05`. Same number; this makes the text match so the comparison
   shows zero lines. No-op on live and on a second run.
