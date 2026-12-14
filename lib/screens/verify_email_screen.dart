@@ -6,6 +6,7 @@ import '../models/addresses.dart';
 import '../models/favorites.dart';
 import '../referral.dart';
 import '../verify_return.dart';
+import '../theme.dart';
 
 const _orange = Color(0xFFFF6B00);
 
@@ -145,7 +146,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       appBar: AppBar(
         title: const Text('تأكيد البريد'),
         backgroundColor: _orange,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.text,
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
@@ -181,7 +182,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                     height: 20,
                     width: 20,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
+                        strokeWidth: 2, color: AppColors.text),
                   )
                 : const Text('تحققت من البريد'),
           ),

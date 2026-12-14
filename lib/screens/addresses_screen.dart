@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/addresses.dart';
+import '../theme.dart';
 import 'widgets/address_dialog.dart';
 
 const Color _orange = Color(0xFFFF6B00);
@@ -65,7 +66,7 @@ class AddressesScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('العناوين المحفوظة'),
         backgroundColor: _orange,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.text,
       ),
       body: ListenableBuilder(
         listenable: Addresses.instance,

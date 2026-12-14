@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../complaints.dart';
+import '../theme.dart';
 
 /// شكاوى العميل: بيشوف شكاويه وحالتها ورد المتجر، وبيفتح شكوى جديدة على
 /// أي طلب من طلباته.
@@ -69,7 +70,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
       appBar: AppBar(
         title: const Text('الشكاوى'),
         backgroundColor: _orange,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.text,
         actions: [
           IconButton(
             tooltip: 'تحديث',
@@ -81,7 +82,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _newComplaint,
         backgroundColor: _orange,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.text,
         icon: const Icon(Icons.report_problem_outlined),
         label: const Text('شكوى جديدة'),
       ),
@@ -444,7 +445,7 @@ class _NewComplaintSheetState extends State<_NewComplaintSheet> {
                     height: 20,
                     width: 20,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
+                        strokeWidth: 2, color: AppColors.text),
                   )
                 : const Text('ابعت الشكوى'),
           ),

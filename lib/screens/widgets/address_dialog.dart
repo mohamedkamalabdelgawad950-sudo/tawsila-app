@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../location.dart';
 import '../../models/addresses.dart';
+import '../../theme.dart';
 
 const Color _orange = Color(0xFFFF6B00);
 
@@ -251,7 +252,7 @@ class _AddressDialogState extends State<_AddressDialog> {
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.white),
+                      strokeWidth: 2, color: AppColors.text),
                 )
               : const Text('احفظ'),
         ),
