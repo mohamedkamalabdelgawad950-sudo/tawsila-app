@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../models/cart.dart';
 import 'checkout_screen.dart';
+import '../theme.dart';
 
 class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
@@ -10,7 +11,9 @@ class CartScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: buildAppTheme(),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('السلة'),
         backgroundColor: _orange,
@@ -51,7 +54,7 @@ class CartScreen extends StatelessWidget {
             children: [
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(AppSpace.page),
                   children: [
                     _storeCard(cart),
                     const SizedBox(height: 12),
@@ -78,7 +81,7 @@ class CartScreen extends StatelessWidget {
           );
         },
       ),
-    );
+    ));
   }
 
   Widget _storeCard(Cart cart) {
@@ -86,14 +89,9 @@ class CartScreen extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: AppElevation.cardBorder,
+        boxShadow: AppElevation.card,
       ),
       child: Column(
         children: [
@@ -110,7 +108,7 @@ class CartScreen extends StatelessWidget {
               ),
             ],
           ),
-          const Divider(height: 20),
+          const Divider(height: 20, color: AppColors.line),
           for (final line in cart.lines) _line(line),
         ],
       ),
@@ -191,14 +189,9 @@ class CartScreen extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: AppElevation.cardBorder,
+        boxShadow: AppElevation.card,
       ),
       child: Column(
         children: [

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/home_store.dart';
+import '../../theme.dart';
 import 'category_card.dart';
 
 class CategoryStrip extends StatelessWidget {
@@ -17,12 +18,15 @@ class CategoryStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 92,
+      height: 64,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.page,
+          vertical: AppSpace.x2,
+        ),
         itemCount: categories.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpace.x2),
         itemBuilder: (context, i) {
           final cat = categories[i];
           final selected = cat.key == selectedKey;

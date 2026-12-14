@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../api.dart';
 import '../auth_verify.dart';
+import '../theme.dart';
 import 'verify_email_screen.dart';
 import '../models/addresses.dart';
 import '../models/favorites.dart';
@@ -154,7 +155,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: buildAppTheme(),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('حسابي'),
         backgroundColor: const Color(0xFFFF6B00),
@@ -162,7 +165,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         centerTitle: true,
       ),
       body: _body(),
-    );
+    ));
   }
 
   Widget _body() {
@@ -191,7 +194,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final initial = _name.text.trim().isEmpty ? '؟' : _name.text.trim()[0];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpace.page, AppSpace.page, AppSpace.page, AppSpace.x8),
       children: [
         Center(
           child: Column(
@@ -211,17 +215,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 10),
               Text(
                 _name.text.trim().isEmpty ? 'عميل توصيلة' : _name.text.trim(),
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: AppText.screenTitle,
               ),
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF1E5),
-                  borderRadius: BorderRadius.circular(20),
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: const Text(
                   'حساب عميل',
@@ -242,10 +243,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'بياناتك',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+                const Text('بياناتك', style: AppText.sectionTitle),
                 const SizedBox(height: 14),
                 TextField(
                   controller: _name,

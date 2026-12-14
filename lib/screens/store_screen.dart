@@ -4,6 +4,7 @@ import '../models/cart.dart';
 import '../models/favorites.dart';
 import '../models/home_store.dart';
 import '../models/menu_item.dart';
+import '../theme.dart';
 import '../search.dart';
 import 'cart_screen.dart';
 import 'widgets/rate_store_dialog.dart';
@@ -188,7 +189,9 @@ class _StoreScreenState extends State<StoreScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: buildAppTheme(),
+      child: Scaffold(
       appBar: AppBar(
         title: Text(widget.store.name),
         backgroundColor: _orange,
@@ -237,7 +240,7 @@ class _StoreScreenState extends State<StoreScreen> {
         ],
       ),
       bottomNavigationBar: _cartBar(),
-    );
+    ));
   }
 
   Widget _buildBody() {
@@ -333,8 +336,15 @@ class _StoreScreenState extends State<StoreScreen> {
         final cart = Cart.instance;
         if (cart.isEmpty) return const SizedBox.shrink();
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(
+              AppSpace.page, AppSpace.x2, AppSpace.page, AppSpace.x3),
+            padding: const EdgeInsets.all(AppSpace.x4),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              boxShadow: AppElevation.bar,
+            ),
             child: FilledButton(
               onPressed: _openCart,
               child: Row(
@@ -357,7 +367,8 @@ class _StoreScreenState extends State<StoreScreen> {
 
   Widget _categoryHeader(String title, int count) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.page, AppSpace.sectionGap, AppSpace.page, AppSpace.x3),
       child: Row(
         children: [
           Container(
@@ -369,19 +380,9 @@ class _StoreScreenState extends State<StoreScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '$count صنف',
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
-          ),
+          Text(title, style: AppText.sectionTitle),
+          const SizedBox(width: AppSpace.x2),
+          Text('$count صنف', style: AppText.caption.copyWith(fontSize: 11)),
         ],
       ),
     );
@@ -391,27 +392,27 @@ class _StoreScreenState extends State<StoreScreen> {
     final url = item.imageUrl;
     if (url.isEmpty) {
       return Container(
-        width: 64,
-        height: 64,
+        width: 88,
+        height: 88,
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF6EE),
-          borderRadius: BorderRadius.circular(10),
+          color: AppColors.primarySoft,
+          borderRadius: BorderRadius.circular(AppRadius.inner),
         ),
-        child: const Icon(Icons.fastfood_outlined, color: _orange),
+        child: const Icon(Icons.fastfood_outlined, size: 32, color: _orange),
       );
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadius.inner),
       child: Image.network(
         url,
-        width: 64,
-        height: 64,
+        width: 88,
+        height: 88,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => Container(
-          width: 64,
-          height: 64,
-          color: const Color(0xFFFFF6EE),
-          child: const Icon(Icons.fastfood_outlined, color: _orange),
+          width: 88,
+          height: 88,
+          color: AppColors.primarySoft,
+          child: const Icon(Icons.fastfood_outlined, size: 32, color: _orange),
         ),
       ),
     );
@@ -442,18 +443,14 @@ class _StoreScreenState extends State<StoreScreen> {
   Widget _menuItemCard(MenuItem item) {
     final enabled = item.available;
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.fromLTRB(
+        AppSpace.page, 0, AppSpace.page, AppSpace.cardGap),
+      padding: const EdgeInsets.all(AppSpace.x3),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: AppElevation.cardBorder,
+        boxShadow: AppElevation.card,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -469,10 +466,8 @@ class _StoreScreenState extends State<StoreScreen> {
                     Expanded(
                       child: Text(
                         item.name,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: enabled ? Colors.black87 : Colors.grey,
+                        style: AppText.itemTitle.copyWith(
+                          color: enabled ? AppColors.text : AppColors.textMuted,
                         ),
                       ),
                     ),
@@ -483,11 +478,9 @@ class _StoreScreenState extends State<StoreScreen> {
                   const SizedBox(height: 4),
                   Text(
                     item.description,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: Colors.grey,
-                      height: 1.4,
-                    ),
+                    style: AppText.caption,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
                 if (!enabled) ...[
@@ -504,19 +497,27 @@ class _StoreScreenState extends State<StoreScreen> {
               ],
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpace.x2),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                '${money(item.price)} ج.م',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: enabled ? _orange : Colors.grey,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    money(item.price),
+                    style: AppText.price.copyWith(
+                      fontSize: 16,
+                      color: enabled ? AppColors.text : AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  Text('ج.م', style: AppText.priceUnit),
+                ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.x2),
               _qtyControl(item),
             ],
           ),
@@ -628,18 +629,21 @@ class _StoreScreenState extends State<StoreScreen> {
         // عشان زرار الناقص ميشيلش من سطر غير اللي العميل شافه.
         if (qty == 0 || item.hasOptions) {
           return SizedBox(
-            height: 32,
-            child: OutlinedButton(
+            height: 36,
+            child: FilledButton(
               onPressed: () => _add(item),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: _orange,
-                side: const BorderSide(color: _orange),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+              style: FilledButton.styleFrom(
+                backgroundColor: _orange,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.x4),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
+                textStyle: const TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w700),
               ),
-              child: const Text('أضف', style: TextStyle(fontSize: 13)),
+              child: const Text('أضف'),
             ),
           );
         }

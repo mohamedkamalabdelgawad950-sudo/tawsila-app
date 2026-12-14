@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/home_store.dart';
+import '../../theme.dart';
 
 class CategoryCard extends StatelessWidget {
   final HomeCategory category;
@@ -15,44 +16,43 @@ class CategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = selected ? const Color(0xFFFF6B00) : Colors.white;
-    final fg = selected ? Colors.white : Colors.black87;
-    final border = selected ? Colors.transparent : Colors.grey.shade200;
+    final fg = selected ? Colors.white : AppColors.text;
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Container(
-        width: 78,
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: border),
-          boxShadow: [
-            if (!selected)
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(category.icon, color: fg, size: 26),
-            const SizedBox(height: 6),
-            Text(
-              category.label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: fg,
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-              ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.x4,
+            vertical: AppSpace.x3,
+          ),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primary : AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.line,
             ),
-          ],
+            boxShadow: selected ? null : AppElevation.card,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(category.icon, color: fg, size: 18),
+              const SizedBox(width: 6),
+              Text(
+                category.label,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 12,
+                  height: 1.2,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

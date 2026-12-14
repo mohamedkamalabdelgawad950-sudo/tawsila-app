@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../auth_verify.dart';
+import '../theme.dart';
 import 'verify_email_screen.dart';
 import '../delivery.dart';
 import '../location.dart';
@@ -579,7 +580,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget build(BuildContext context) {
     final cart = Cart.instance;
 
-    return Scaffold(
+    return Theme(
+      data: buildAppTheme(),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('إتمام الطلب'),
         backgroundColor: _orange,
@@ -599,7 +602,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFFF1E6),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadius.inner),
                     border: Border.all(color: const Color(0xFFFFD3B0)),
                   ),
                   child: Column(
@@ -740,7 +743,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           );
         },
       ),
-    );
+    ));
   }
 
   /// بطاقة الموقع: بتوضح المسافة والرسوم قبل التأكيد.
@@ -752,9 +755,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade300),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: AppElevation.cardBorder,
+        boxShadow: AppElevation.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -815,7 +819,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 foregroundColor: _orange,
                 side: const BorderSide(color: _orange),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.inner),
                 ),
               ),
               icon: _locating
@@ -891,7 +895,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           : FontWeight.normal,
                     ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppRadius.inner),
                       side: BorderSide(
                         color: address.id == _selectedAddressId
                             ? _orange
@@ -912,7 +916,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _label(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Text(text,
-            style: const TextStyle(fontSize: 13, color: Colors.black54)),
+            style: AppText.caption),
       );
 
   InputDecoration _decoration(String hint) => InputDecoration(
@@ -922,12 +926,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
+          borderRadius: BorderRadius.circular(AppRadius.inner),
+          borderSide: const BorderSide(color: AppColors.line),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
+          borderRadius: BorderRadius.circular(AppRadius.inner),
+          borderSide: const BorderSide(color: AppColors.line),
         ),
       );
 
@@ -935,8 +939,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: _orange, width: 1.2),
       ),
       child: Row(
@@ -974,13 +978,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+            color: Color(0x14101828),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -1018,8 +1022,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: const Color(0xFFE6E6E6)),
       ),
       child: Column(
@@ -1080,7 +1084,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               style: TextStyle(
                   fontSize: bold ? 15 : 13.5,
                   fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-                  color: bold ? Colors.black87 : Colors.black54)),
+                  color: bold ? AppColors.text : AppColors.textMuted)),
           const Spacer(),
           Text(value,
               style: TextStyle(
