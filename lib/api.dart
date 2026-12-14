@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'auth_google.dart';
 import 'models/rated_orders.dart';
 
 /// خطأ جاي من السيرفر أو من الشبكة، مع رسالة عربية جاهزة للعرض.
@@ -86,12 +87,17 @@ class Session {
   final String userId;
   final String email;
 
+  /// جلسة فايربيز: التوكن هو ID token من فايربيز، وبيتجدد من SDK في
+  /// المتصفح لأن نسخة الويب مش بتدّي refresh token.
+  final bool firebase;
+
   const Session({
     required this.accessToken,
     required this.refreshToken,
     required this.expiresAt,
     required this.userId,
     required this.email,
+    this.firebase = false,
   });
 
   bool get expiresSoon =>
@@ -103,6 +109,7 @@ class Session {
         'expires_at': expiresAt,
         'user_id': userId,
         'email': email,
+        'firebase': firebase,
       };
 
   factory Session.fromJson(Map<String, dynamic> j) => Session(
@@ -111,6 +118,7 @@ class Session {
         expiresAt: (j['expires_at'] as num?)?.toInt() ?? 0,
         userId: '${j['user_id'] ?? ''}',
         email: '${j['email'] ?? ''}',
+        firebase: j['firebase'] == true,
       );
 }
 
@@ -347,6 +355,27 @@ class Api {
     final s = _session;
     if (s == null) return;
     if (!s.expiresSoon) return;
+    if (s.firebase) {
+      // جلسة فايربيز: مفيش refresh token، فبنسأل SDK في المتصفح عن توكن
+      // جديد. لو رجع فاضي دي جلسة خلصت — بنخرج ومش بنعمل لوب إعادة محاولة.
+      final fresh = await googleIdToken();
+      if (fresh.isEmpty) {
+        await signOut();
+        throw ApiException(
+            'الدخول بجوجل مش شغال دلوقتي. جرّب تاني بعد شوية، أو كمّل بالإيميل وكلمة السر.',
+            code: 'session_expired');
+      }
+      _session = Session(
+        accessToken: fresh,
+        refreshToken: '',
+        expiresAt: DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600 - 60,
+        userId: s.userId,
+        email: s.email,
+        firebase: true,
+      );
+      await _saveSession();
+      return;
+    }
     if (s.refreshToken.isEmpty) {
       await signOut();
       throw ApiException('session_expired', code: 'session_expired');
