@@ -327,6 +327,52 @@ class AuthExtra {
     return c.contains('invalid') || c.contains('credentials');
   }
 
+  /// بيكمّل دخول جوجل: بياخد التوكنات اللي رجعت من نافذة فايربيز
+  /// (نص JSON) ويمشي على نفس مسار الحسابات الجديدة: claim، تجديد،
+  /// ربط بالإيميل المتأكد، بروفايل، جلسة. بيرجع true لو الجلسة اتخزنت.
+  static Future<bool> completeFirebaseGoogle(String tokensJson) async {
+    if (tokensJson.isEmpty) return false;
+    Map<String, dynamic> data;
+    try {
+      final decoded = jsonDecode(tokensJson);
+      if (decoded is! Map) return false;
+      data = Map<String, dynamic>.from(decoded);
+    } catch (_) {
+      return false;
+    }
+    final idToken = '${data['idToken'] ?? ''}';
+    final refreshToken = '${data['refreshToken'] ?? ''}';
+    if (idToken.isEmpty || refreshToken.isEmpty) return false;
+
+    await _firebaseClaim(idToken);
+    final fresh = await _firebaseRefreshTokens(refreshToken);
+    final newId = '${fresh['id_token'] ?? ''}';
+    final bearer = newId.isEmpty ? idToken : newId;
+
+    // ربط الحساب القديم: لو فيه حساب سوبابيز بنفس الإيميل المتأكد، الدالة
+    // دي بتوصل auth_uid بيه، فالحساب بيرجع لنفس البروفايل ونفس الطلبات.
+    // لو مفيش حساب، بترجع no_account وبنكمل تسجيل عادي.
+    try {
+      await authed('POST', '/rest/v1/rpc/link_verified_email');
+    } catch (_) {
+      // مش عارفين نربط: بنكمل تسجيل عادي بدل ما الدخول يقف.
+    }
+
+    final profileId = await _registerProfile(
+      token: bearer,
+      name: '',
+      phone: '',
+    );
+    await _saveFirebaseSession(
+      accessToken: bearer,
+      refreshToken: '${fresh['refresh_token'] ?? refreshToken}',
+      userId: profileId,
+      email: '',
+      expiresIn: int.tryParse('${fresh['expires_in'] ?? '3600'}') ?? 3600,
+    );
+    return true;
+  }
+
   /// دخول بحساب فايربيز، وبعدها نظبط الـclaim ونجدد التوكن.
   static Future<void> _firebaseSignIn({
     required String email,
