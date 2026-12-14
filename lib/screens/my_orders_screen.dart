@@ -48,6 +48,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
   bool _loading = true;
   bool _loadingMore = false;
   bool _hasMore = false;
+
+  /// مؤشر آخر طلب اتشاف. null = مفيش صفحة بعدها.
+  String? _cursor;
   String? _error;
 
   @override
@@ -62,11 +65,12 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
       _error = null;
     });
     try {
-      final rows = await Api.instance.myOrders(limit: _pageSize, offset: 0);
+      final page = await Api.instance.ordersPage(limit: _pageSize);
       if (!mounted) return;
       setState(() {
-        _orders = rows;
-        _hasMore = rows.length == _pageSize;
+        _orders = page.rows;
+        _cursor = page.nextCursor;
+        _hasMore = page.hasMore && page.nextCursor != null;
         _loading = false;
       });
     } catch (e) {
@@ -83,12 +87,18 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     if (_loadingMore || !_hasMore) return;
     setState(() => _loadingMore = true);
     try {
-      final rows = await Api.instance
-          .myOrders(limit: _pageSize, offset: _orders.length);
+      final page =
+          await Api.instance.ordersPage(limit: _pageSize, before: _cursor);
       if (!mounted) return;
+      final seen = _orders.map((o) => '${o['id'] ?? ''}').toSet();
+      final added = [
+        for (final row in page.rows)
+          if (!seen.contains('${row['id'] ?? ''}')) row,
+      ];
       setState(() {
-        _orders = [..._orders, ...rows];
-        _hasMore = rows.length == _pageSize;
+        _orders = [..._orders, ...added];
+        _cursor = page.nextCursor ?? _cursor;
+        _hasMore = page.hasMore && page.nextCursor != null;
         _loadingMore = false;
       });
     } catch (e) {

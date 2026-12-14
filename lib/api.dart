@@ -137,6 +137,26 @@ class Profile {
       );
 }
 
+/// صفحة من طلبات العميل.
+class OrdersPage {
+  final List<Map<String, dynamic>> rows;
+
+  /// فيه طلبات أقدم من اللي في الصفحة دي.
+  final bool hasMore;
+
+  /// مؤشر الصفحة اللي بعدها (آخر طلب في الصفحة دي)، أو null لو مفيش مؤشر صالح.
+  final String? nextCursor;
+
+  const OrdersPage({
+    required this.rows,
+    required this.hasMore,
+    this.nextCursor,
+  });
+
+  static const OrdersPage empty =
+      OrdersPage(rows: [], hasMore: false, nextCursor: null);
+}
+
 /// كل التعامل مع Supabase (المشروع uxgwwgxozrrivaoyrsuq) من مكان واحد.
 ///
 /// الأسعار والطلب نفسه بيتعملوا بدالة `place_order` على الداتابيز، فهي اللي
@@ -662,23 +682,78 @@ class Api {
     });
   }
 
+  static const String _ordersSelect =
+      'id,order_number,store_id,store_name,total,delivery_fee,'
+      'status,created_at,taken_at,items,order_events(status,happened_at)';
+
   /// طلبات العميل من الأحدث للأقدم، ومعاها خطوات كل طلب.
-  Future<List<Map<String, dynamic>>> myOrders({
-    int limit = 20,
-    int offset = 0,
-  }) async {
+  ///
+  /// دي لقراءة محدودة (شاشة تتبّع الطلب). قائمة «طلباتي» بتستخدم
+  /// [ordersPage] عشان تكمل من غير offset.
+  Future<List<Map<String, dynamic>>> myOrders({int limit = 20}) async {
     final data = await _send('GET', '/rest/v1/orders', auth: true, query: {
-      'select': 'id,order_number,store_id,store_name,total,delivery_fee,'
-          'status,created_at,taken_at,items,order_events(status,happened_at)',
-      'order': 'created_at.desc',
+      'select': _ordersSelect,
+      'order': 'created_at.desc,id.desc',
       'limit': '$limit',
-      'offset': '$offset',
     });
     if (data is! List) return const [];
     return [
       for (final row in data)
         if (row is Map) Map<String, dynamic>.from(row),
     ];
+  }
+
+  /// مؤشر الترقيم: وقت الطلب + معرّفه (لما يكون فيه أكتر من طلب في نفس الثانية).
+  static String? ordersCursorOf(Map<String, dynamic> order) {
+    final createdAt = '${order['created_at'] ?? ''}';
+    final id = '${order['id'] ?? ''}';
+    if (createdAt.isEmpty || id.isEmpty) return null;
+    return '$createdAt|$id';
+  }
+
+  /// استعلام صفحة الطلبات. مفصولة عشان تتختبر لوحدها.
+  static Map<String, String> ordersPageQuery({
+    int limit = 20,
+    String? before,
+  }) {
+    final query = <String, String>{
+      'select': _ordersSelect,
+      'order': 'created_at.desc,id.desc',
+      // واحد زيادة: لو رجع أكتر من حجم الصفحة يبقى فيه أقدم.
+      'limit': '${limit + 1}',
+    };
+    if (before != null && before.contains('|')) {
+      final split = before.indexOf('|');
+      final createdAt = before.substring(0, split);
+      final id = before.substring(split + 1);
+      // (created_at < X) OR (created_at = X AND id < Y)
+      query['or'] =
+          '(created_at.lt.$createdAt,and(created_at.eq.$createdAt,id.lt.$id))';
+    }
+    return query;
+  }
+
+  /// صفحة طلبات العميل من الأحدث للأقدم بترقيم cursor.
+  ///
+  /// الصفحة اللي بعدها بتبدأ من آخر طلب اتشاف، فطلب جديد يتعمل أثناء القراءة
+  /// ما يزحلقش الصفحات ولا يكررها. لو مفيش مؤشر صالح، `hasMore` بتبقى false.
+  Future<OrdersPage> ordersPage({int limit = 20, String? before}) async {
+    final data = await _send('GET', '/rest/v1/orders',
+        auth: true, query: ordersPageQuery(limit: limit, before: before));
+    if (data is! List) return OrdersPage.empty;
+    final rows = [
+      for (final row in data)
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+    final hasMore = rows.length > limit;
+    final kept = hasMore ? rows.sublist(0, limit) : rows;
+    final cursor = kept.isEmpty ? null : ordersCursorOf(kept.last);
+    return OrdersPage(
+      rows: kept,
+      // مفيش مؤشر = مفيش صفحة بعدها، حتى لو الرد طويل.
+      hasMore: hasMore && cursor != null,
+      nextCursor: cursor,
+    );
   }
 
   // ---------- PUSH ----------
