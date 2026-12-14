@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'auth_google.dart';
 
 /// كل حاجة زيادة على تسجيل الدخول العادي: تأكيد الإيميل، إعادة إرسال
 /// الرسالة، الدخول بجوجل، واستلام التوكنات اللي راجعة في عنوان الصفحة.
@@ -330,6 +331,18 @@ class AuthExtra {
   /// بيكمّل دخول جوجل: بياخد التوكنات اللي رجعت من نافذة فايربيز
   /// (نص JSON) ويمشي على نفس مسار الحسابات الجديدة: claim، تجديد،
   /// ربط بالإيميل المتأكد، بروفايل، جلسة. بيرجع true لو الجلسة اتخزنت.
+  /// لو رجعنا من تحويل جوجل، بنكمّل الدخول هنا. بترجع true لو دخلنا.
+  /// نص فاضي معناه مفيش تحويل راجع، مش خطأ.
+  static Future<bool> completeFirebaseGoogleRedirect() async {
+    final tokens = await googleRedirectTokens();
+    if (tokens.isEmpty) return false;
+    return completeFirebaseGoogle(tokens);
+  }
+
+  /// رسالة فشل الدخول اللي ظهرت وقت تشغيل التطبيق (مثلاً تحويل جوجل
+  /// اللي مارجعش). الشاشة بتعرضها مرة واحدة وبعدها بتتفضّى.
+  static String? startupError;
+
   static Future<bool> completeFirebaseGoogle(String tokensJson) async {
     if (tokensJson.isEmpty) return false;
     Map<String, dynamic> data;
