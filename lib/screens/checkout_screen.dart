@@ -1,8 +1,12 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../api.dart';
 import '../auth_verify.dart';
 import '../theme.dart';
@@ -89,8 +93,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final storeId = cart.storeId;
     if (storeId == null || !Api.instance.isLoggedIn) return;
     try {
-      final q = await Api.instance
-          .quoteDeliveryFee(storeId: storeId, lat: _lat, lng: _lng);
+      final q = await Api.instance.quoteDeliveryFee(
+        storeId: storeId,
+        lat: _lat,
+        lng: _lng,
+      );
       if (!mounted) return;
       final fee = (q['fee'] as num?)?.toDouble();
       setState(() {
@@ -115,6 +122,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         return '';
     }
   }
+
   @override
   void initState() {
     super.initState();
@@ -184,9 +192,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _lng = pos.longitude;
       // لو العميل كان مختار عنوان محفوظ، الموقع الجديد ممكن يكون مش مطابق
       // لنصه، فبنشيل الاختيار ونقول له يراجع العنوان.
-      _locationNote = _selectedAddressId == null
-          ? null
-          : 'الموقع اتحدد من جهازك، وممكن يكون مختلف عن العنوان المحفوظ اللي اخترته. هنسألك تأكد أي واحد فيهم قبل ما الطلب يتم.';
+      _locationNote = _selectedAddressId == null ? null : 'الموقع اتحدد من جهازك، وممكن يكون مختلف عن العنوان المحفوظ اللي اخترته. هنسألك تأكد أي واحد فيهم قبل ما الطلب يتم.';
       if (_selectedAddressId != null) {
         _pinTextMismatch = true;
         _mismatchAddressId = _selectedAddressId;
@@ -202,7 +208,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final fee = Cart.instance.deliveryFee;
     final fallback = fee > 0
         ? 'الطلب هيكمل عادي برسوم توصيل المتجر الثابتة '
-            '(${money(fee)} ج.م) بدل حساب المسافة.'
+              '(${money(fee)} ج.م) بدل حساب المسافة.'
         : 'المتجر مش حاطط رسوم توصيل، فالطلب هيكمل من غير رسوم توصيل.';
     switch (fail) {
       case LocFail.serviceOff:
@@ -211,16 +217,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       case LocFail.denied:
         return kIsWeb
             ? 'المتصفح رفض إذن الموقع. من أيقونة القفل جنب عنوان الصفحة '
-                'اسمح بالموقع، وبعدها اضغط "استخدم موقعي الحالي". $fallback'
+                  'اسمح بالموقع، وبعدها اضغط "استخدم موقعي الحالي". $fallback'
             : 'التطبيق مش مسموح له بالموقع. من إعدادات الموبايل > التطبيقات '
-                '> توصيله > الأذونات، اسمح بالموقع، وبعدها اضغط '
-                '"استخدم موقعي الحالي". $fallback';
+                  '> توصيله > الأذونات، اسمح بالموقع، وبعدها اضغط '
+                  '"استخدم موقعي الحالي". $fallback';
       case LocFail.deniedForever:
         return kIsWeb
             ? 'إذن الموقع مرفوض نهائي في المتصفح. من إعدادات الموقع في '
-                'المتصفح اسمح بالموقع، وبعدها حدّث الصفحة. $fallback'
+                  'المتصفح اسمح بالموقع، وبعدها حدّث الصفحة. $fallback'
             : 'إذن الموقع مرفوض نهائي. من إعدادات الموبايل > التطبيقات > '
-                'توصيله > الأذونات، فعّل الموقع. $fallback';
+                  'توصيله > الأذونات، فعّل الموقع. $fallback';
       case LocFail.error:
       default:
         return 'مش قدرنا نحدد موقعك دلوقتي (يمكن الشبكة أو الـ GPS). '
@@ -233,9 +239,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final phone = normalizeEgyptPhone(_phone.text);
     final ok = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => AuthScreen(initialPhone: phone ?? ''),
-      ),
+      MaterialPageRoute(builder: (_) => AuthScreen(initialPhone: phone ?? '')),
     );
     if (!mounted) return;
     setState(() {
@@ -264,9 +268,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         content: Text(
           canRestorePin
               ? 'النص المكتوب هو "${saved.label}"، والدبوس اتحط من موقع جهازك. '
-                  'اختر واحد منهم عشان الطلب يتم بعنوان ودبوس من نفس المكان.'
+                    'اختر واحد منهم عشان الطلب يتم بعنوان ودبوس من نفس المكان.'
               : 'العنوان المكتوب محفوظ من غير دبوس، والدبوس الحالي من موقع جهازك. '
-                  'تأكد إن النص المكتوب هو نفس المكان اللي الدبوس عليه.',
+                    'تأكد إن النص المكتوب هو نفس المكان اللي الدبوس عليه.',
         ),
         actions: [
           TextButton(
@@ -414,8 +418,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final verifyGate = await AuthVerify.gate();
     if (!mounted) return;
     if (verifyGate == VerifyGate.unknown) {
-      setState(() => _error =
-          'مش عارفين نتأكد إن بريدك اتأكد دلوقتي. اتأكد من النت وجرب تاني.');
+      setState(
+        () => _error =
+            'مش عارفين نتأكد إن بريدك اتأكد دلوقتي. اتأكد من النت وجرب تاني.',
+      );
       return;
     }
     if (verifyGate == VerifyGate.unverified) {
@@ -431,7 +437,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!mounted) return;
       if (verified == true) {
         // اتأكد: بنرجّعه لنفس الشاشة، والطلب ما اتبعتش لوحده.
-        setState(() => _error = 'بريدك اتأكد. راجع الطلب واضغط تأكيد الطلب تاني.');
+        setState(
+          () => _error = 'بريدك اتأكد. راجع الطلب واضغط تأكيد الطلب تاني.',
+        );
       }
       return;
     }
@@ -444,14 +452,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       if (!Api.instance.isLoggedIn) {
         setState(() {
-          _error = 'محتاج تسجل دخول الأول عشان نأكد الطلب. '
+          _error =
+              'محتاج تسجل دخول الأول عشان نأكد الطلب. '
               'العنوان والرقم اللي كتبتهم محفوظين وهنرجعك لنفس الصفحة.';
         });
         final ok = await Navigator.push<bool>(
           context,
-          MaterialPageRoute(
-            builder: (_) => AuthScreen(initialPhone: phone),
-          ),
+          MaterialPageRoute(builder: (_) => AuthScreen(initialPhone: phone)),
         );
         if (ok != true) {
           if (mounted) {
@@ -550,7 +557,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _error = minAmount == null
               ? 'المتجر ده ليه حد أدنى للطلب. زوّد شوية في السلة وجرب تاني.'
               : 'أقل مبلغ للطلب من المتجر ده ${money(minAmount)} ج.م. '
-                  'زوّد ${money(minAmount - cart.subtotal)} ج.م في السلة وجرب تاني.';
+                    'زوّد ${money(minAmount - cart.subtotal)} ج.م في السلة وجرب تاني.';
         });
         return;
       }
@@ -565,7 +572,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _error = newFee == null
               ? 'سعر التوصيل اتغير. راجع الإجمالي وجرب تاني.'
               : 'سعر التوصيل بقى ${money(newFee)} ج.م. '
-                  'راجع الإجمالي، ولو موافق اضغط تأكيد الطلب تاني.';
+                    'راجع الإجمالي، ولو موافق اضغط تأكيد الطلب تاني.';
         });
         return;
       }
@@ -580,170 +587,190 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget build(BuildContext context) {
     final cart = Cart.instance;
 
-    return Theme(
-      data: buildAppTheme(),
-      child: Scaffold(
-      appBar: AppBar(
-        title: const Text('إتمام الطلب'),
-        backgroundColor: _orange,
-        foregroundColor: AppColors.text,
-      ),
-      body: ListenableBuilder(
-        listenable: cart,
-        builder: (context, _) {
-          if (cart.isEmpty) {
-            return const Center(child: Text('السلة فاضية.'));
-          }
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (!Api.instance.isLoggedIn) ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF1E6),
-                    borderRadius: BorderRadius.circular(AppRadius.inner),
-                    border: Border.all(color: const Color(0xFFFFD3B0)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Theme(
+        data: buildAppTheme(),
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('إتمام الطلب'),
+            backgroundColor: _orange,
+            foregroundColor: AppColors.text,
+          ),
+          body: ListenableBuilder(
+            listenable: cart,
+            builder: (context, _) {
+              if (cart.isEmpty) {
+                return const Center(child: Text('السلة فاضية.'));
+              }
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  if (!Api.instance.isLoggedIn) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF1E6),
+                        borderRadius: BorderRadius.circular(AppRadius.inner),
+                        border: Border.all(color: const Color(0xFFFFD3B0)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.lock_outline,
-                              size: 18, color: _orange),
-                          SizedBox(width: 6),
-                          Text(
-                            'محتاج تسجل دخول الأول',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                          const Row(
+                            children: [
+                              Icon(
+                                Icons.lock_outline,
+                                size: 18,
+                                color: _orange,
+                              ),
+                              SizedBox(width: 6),
+                              Text(
+                                'محتاج تسجل دخول الأول',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'عشان نأكد الطلب لازم يكون عندك حساب. العنوان والرقم اللي كتبتهم محفوظين وهيفضلوا زي ما هما.',
+                            style: TextStyle(fontSize: 13),
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: OutlinedButton(
+                              onPressed: _busy ? null : _signInFirst,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: _orange,
+                                side: const BorderSide(color: _orange),
+                              ),
+                              child: const Text('تسجيل الدخول'),
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'عشان نأكد الطلب لازم يكون عندك حساب. العنوان والرقم اللي كتبتهم محفوظين وهيفضلوا زي ما هما.',
-                        style: TextStyle(fontSize: 13),
-                      ),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: OutlinedButton(
-                          onPressed: _busy ? null : _signInFirst,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: _orange,
-                            side: const BorderSide(color: _orange),
-                          ),
-                          child: const Text('تسجيل الدخول'),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  Text(
+                    'الطلب من ${cart.storeName}',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  if (Addresses.instance.count > 0) _savedAddressPicker(),
+                  _label('عنوان التوصيل'),
+                  TextField(
+                    controller: _address,
+                    minLines: 2,
+                    maxLines: 3,
+                    decoration: _decoration(
+                      'الشقة، الشارع، المنطقة، وأقرب علامة مميزة',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _label('رقم الموبايل'),
+                  KeyboardActions.done(
+                    enabled: defaultTargetPlatform == TargetPlatform.iOS,
+                    child: TextField(
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      textDirection: TextDirection.ltr,
+                      decoration: _decoration('01xxxxxxxxx'),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  _label('موقع التوصيل'),
+                  _locationCard(),
+                  _label('طريقة الدفع'),
+                  _paymentOption(),
+                  const SizedBox(height: 18),
+                  _label('كود الخصم'),
+                  _couponCard(),
+                  const SizedBox(height: 12),
+                  _summary(cart),
+                  if (_feeLine.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        _feeLine,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFFFF6B00),
+                          fontWeight: FontWeight.w600,
                         ),
+                      ),
+                    ),
+                  if (cart.deliveryFee <= 0)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                        'المتجر مش حاطط رسوم توصيل، فالتوصيل في الطلب ده مجاني.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: Colors.orange),
+                      ),
+                    ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'السعر النهائي بيتحسب في السيرفر من أسعار المنيو الحقيقية وقت تأكيد الطلب.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ],
+              );
+            },
+          ),
+          bottomNavigationBar: ListenableBuilder(
+            listenable: cart,
+            builder: (context, _) {
+              if (cart.isEmpty) return const SizedBox.shrink();
+              return SafeArea(
+                child: Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_error != null) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.redAccent,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                      FilledButton(
+                        onPressed: _busy ? null : _submit,
+                        child: _busy
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.text,
+                                ),
+                              )
+                            : const Text('تأكيد الطلب'),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-              ],
-              Text('الطلب من ${cart.storeName}',
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 14),
-              if (Addresses.instance.count > 0) _savedAddressPicker(),
-              _label('عنوان التوصيل'),
-              TextField(
-                controller: _address,
-                minLines: 2,
-                maxLines: 3,
-                decoration:
-                    _decoration('الشقة، الشارع، المنطقة، وأقرب علامة مميزة'),
-              ),
-              const SizedBox(height: 14),
-              _label('رقم الموبايل'),
-              TextField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                textDirection: TextDirection.ltr,
-                decoration: _decoration('01xxxxxxxxx'),
-              ),
-              const SizedBox(height: 18),
-              _label('موقع التوصيل'),
-              _locationCard(),
-              _label('طريقة الدفع'),
-              _paymentOption(),
-              const SizedBox(height: 18),
-              _label('كود الخصم'),
-              _couponCard(),
-              const SizedBox(height: 12),
-              _summary(cart),
-              if (_feeLine.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    _feeLine,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFFFF6B00),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              if (cart.deliveryFee <= 0)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text(
-                    'المتجر مش حاطط رسوم توصيل، فالتوصيل في الطلب ده مجاني.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Colors.orange),
-                  ),
-                ),
-              const SizedBox(height: 10),
-              const Text(
-                'السعر النهائي بيتحسب في السيرفر من أسعار المنيو الحقيقية وقت تأكيد الطلب.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-            ],
-          );
-        },
+              );
+            },
+          ),
+        ),
       ),
-      bottomNavigationBar: ListenableBuilder(
-        listenable: cart,
-        builder: (context, _) {
-          if (cart.isEmpty) return const SizedBox.shrink();
-          return SafeArea(
-            child: Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_error != null) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            color: Colors.redAccent, fontSize: 13),
-                      ),
-                    ),
-                  ],
-                  FilledButton(
-                    onPressed: _busy ? null : _submit,
-                    child: _busy
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: AppColors.text),
-                          )
-                        : const Text('تأكيد الطلب'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    ));
+    );
   }
 
   /// بطاقة الموقع: بتوضح المسافة والرسوم قبل التأكيد.
@@ -765,8 +792,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.location_on,
-                  size: 20, color: km == null ? Colors.grey : _orange),
+              Icon(
+                Icons.location_on,
+                size: 20,
+                color: km == null ? Colors.grey : _orange,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -850,9 +880,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _lng = address.lng;
       _pinTextMismatch = !address.hasLocation;
       _mismatchAddressId = address.hasLocation ? null : address.id;
-      _locationNote = address.hasLocation
-          ? null
-          : 'العنوان ده محفوظ من غير مكان دبوس. اضغط "استخدم موقعي الحالي" عشان رسوم التوصيل تتحسب من مكانك، وبعدها أكد العنوان قبل الطلب.';
+      _locationNote = address.hasLocation ? null : 'العنوان ده محفوظ من غير مكان دبوس. اضغط "استخدم موقعي الحالي" عشان رسوم التوصيل تتحسب من مكانك، وبعدها أكد العنوان قبل الطلب.';
     });
     await _refreshQuote();
   }
@@ -914,26 +942,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _label(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(text,
-            style: AppText.caption),
-      );
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(text, style: AppText.caption),
+  );
 
   InputDecoration _decoration(String hint) => InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.inner),
-          borderSide: const BorderSide(color: AppColors.line),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.inner),
-          borderSide: const BorderSide(color: AppColors.line),
-        ),
-      );
+    hintText: hint,
+    filled: true,
+    fillColor: Colors.white,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.inner),
+      borderSide: const BorderSide(color: AppColors.line),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.inner),
+      borderSide: const BorderSide(color: AppColors.line),
+    ),
+  );
 
   Widget _paymentOption() {
     return Container(
@@ -951,12 +977,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('كاش عند الاستلام',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                Text(
+                  'كاش عند الاستلام',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                ),
                 SizedBox(height: 2),
-                Text('تدفع للمندوب لما الطلب يوصلك',
-                    style: TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(
+                  'تدفع للمندوب لما الطلب يوصلك',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
               ],
             ),
           ),
@@ -996,23 +1025,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text('${line.name} ×${line.qty}',
-                        style: const TextStyle(fontSize: 13.5)),
+                    child: Text(
+                      '${line.name} ×${line.qty}',
+                      style: const TextStyle(fontSize: 13.5),
+                    ),
                   ),
-                  Text('${money(line.total)} ج.م',
-                      style: const TextStyle(fontSize: 13.5)),
+                  Text(
+                    '${money(line.total)} ج.م',
+                    style: const TextStyle(fontSize: 13.5),
+                  ),
                 ],
               ),
             ),
           const Divider(height: 18),
           _sumRow('التوصيل', '${money(_deliveryFee)} ج.م'),
           if (_discount > 0)
-            _sumRow('خصم الكوبون ($_couponApplied)',
-                '-${money(_discount)} ج.م'),
+            _sumRow(
+              'خصم الكوبون ($_couponApplied)',
+              '-${money(_discount)} ج.م',
+            ),
           _sumRow(
-              'الإجمالي',
-              '${money(cart.subtotal + _deliveryFee - _discount)} ج.م',
-              bold: true),
+            'الإجمالي',
+            '${money(cart.subtotal + _deliveryFee - _discount)} ج.م',
+            bold: true,
+          ),
         ],
       ),
     );
@@ -1029,11 +1065,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            controller: _coupon,
-            textCapitalization: TextCapitalization.characters,
-            decoration: _decoration('اكتب الكود لو معاك'),
-            onSubmitted: (_) => _applyCoupon(),
+          KeyboardActions(
+            enabled: defaultTargetPlatform == TargetPlatform.iOS,
+            navigation: KeyboardNavigation.none,
+            submitText: 'Done',
+            onSubmit: () => _applyCoupon(),
+            child: TextField(
+              controller: _coupon,
+              textCapitalization: TextCapitalization.characters,
+              decoration: _decoration('اكتب الكود لو معاك'),
+              onSubmitted: (_) => _applyCoupon(),
+            ),
           ),
           const SizedBox(height: 8),
           SizedBox(
@@ -1046,7 +1088,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: AppColors.text),
+                        strokeWidth: 2,
+                        color: AppColors.text,
+                      ),
                     )
                   : const Text('تطبيق الكود'),
             ),
@@ -1065,9 +1109,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               child: Text(
                 'الكوبون $_couponApplied اتطبق: خصم ${money(_discount)} ج.م',
                 style: const TextStyle(
-                    fontSize: 12.5,
-                    color: Color(0xFF1B8A3A),
-                    fontWeight: FontWeight.w600),
+                  fontSize: 12.5,
+                  color: Color(0xFF1B8A3A),
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
         ],
@@ -1080,17 +1125,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: bold ? 15 : 13.5,
-                  fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-                  color: bold ? AppColors.text : AppColors.textMuted)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: bold ? 15 : 13.5,
+              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+              color: bold ? AppColors.text : AppColors.textMuted,
+            ),
+          ),
           const Spacer(),
-          Text(value,
-              style: TextStyle(
-                  fontSize: bold ? 15 : 13.5,
-                  fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-                  color: bold ? _orange : Colors.black87)),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: bold ? 15 : 13.5,
+              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+              color: bold ? _orange : Colors.black87,
+            ),
+          ),
         ],
       ),
     );

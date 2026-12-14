@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:keyboard_actions/keyboard_actions.dart';
+
 import '../api.dart';
 import '../auth_extra.dart';
 import '../verify_return.dart';
@@ -178,9 +181,11 @@ class _AuthScreenState extends State<AuthScreen> {
             if (!outcome.profileReady) {
               // بروفايله لسه بيتجهز: حالة انتظار صريحة، من غير بيانات
               // حساب تاني ومن غير ما نرغّمه على تسجيل جديد.
-              setState(() => _notice =
-                  'حسابك اتسجل بالفعل، وبروفايله لسه بيتجهز. '
-                  'استنى لحظة وجرب تاني — بريدك لسه محتاج تأكيد.');
+              setState(
+                () => _notice =
+                    'حسابك اتسجل بالفعل، وبروفايله لسه بيتجهز. '
+                    'استنى لحظة وجرب تاني — بريدك لسه محتاج تأكيد.',
+              );
               return;
             }
             // يخرج من فورم التسجيل ويتصفح كحساب داخل لكن بريده مش مؤكد.
@@ -292,132 +297,153 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     if (_pendingEmail != null) return _pendingScreen(_pendingEmail!);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_signup ? 'حساب جديد' : 'تسجيل الدخول'),
-        backgroundColor: _orange,
-        foregroundColor: Colors.white,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const SizedBox(height: 8),
-          const Text('🛵', style: TextStyle(fontSize: 44)),
-          const SizedBox(height: 8),
-          Text(
-            _signup ? 'اعمل حساب جديد وابدأ تطلب.' : 'سجّل دخولك عشان تقدر تطلب.',
-            style: const TextStyle(fontSize: 15, color: Colors.black54),
-          ),
-          const SizedBox(height: 18),
-          _googleButton(),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(child: Divider(color: Colors.grey.shade300)),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text('أو بالإيميل',
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-              ),
-              Expanded(child: Divider(color: Colors.grey.shade300)),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (_signup) ...[
-            _label('الاسم'),
-            TextField(
-              controller: _name,
-              textInputAction: TextInputAction.next,
-              decoration: _decoration('اسمك'),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_signup ? 'حساب جديد' : 'تسجيل الدخول'),
+          backgroundColor: _orange,
+          foregroundColor: Colors.white,
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const SizedBox(height: 8),
+            const Text('🛵', style: TextStyle(fontSize: 44)),
+            const SizedBox(height: 8),
+            Text(
+              _signup
+                  ? 'اعمل حساب جديد وابدأ تطلب.'
+                  : 'سجّل دخولك عشان تقدر تطلب.',
+              style: const TextStyle(fontSize: 15, color: Colors.black54),
+            ),
+            const SizedBox(height: 18),
+            _googleButton(),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(child: Divider(color: Colors.grey.shade300)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    'أو بالإيميل',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  ),
+                ),
+                Expanded(child: Divider(color: Colors.grey.shade300)),
+              ],
             ),
             const SizedBox(height: 14),
-            _label('رقم الموبايل'),
+            if (_signup) ...[
+              _label('الاسم'),
+              TextField(
+                controller: _name,
+                textInputAction: TextInputAction.next,
+                decoration: _decoration('اسمك'),
+              ),
+              const SizedBox(height: 14),
+              _label('رقم الموبايل'),
+              KeyboardActions.done(
+                enabled: defaultTargetPlatform == TargetPlatform.iOS,
+                child: TextField(
+                  controller: _phone,
+                  keyboardType: TextInputType.phone,
+                  textDirection: TextDirection.ltr,
+                  textInputAction: TextInputAction.next,
+                  decoration: _decoration('01xxxxxxxxx'),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+            _label('البريد الإلكتروني'),
             TextField(
-              controller: _phone,
-              keyboardType: TextInputType.phone,
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
               textDirection: TextDirection.ltr,
               textInputAction: TextInputAction.next,
-              decoration: _decoration('01xxxxxxxxx'),
+              decoration: _decoration('name@example.com'),
             ),
             const SizedBox(height: 14),
-          ],
-          _label('البريد الإلكتروني'),
-          TextField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            textDirection: TextDirection.ltr,
-            textInputAction: TextInputAction.next,
-            decoration: _decoration('name@example.com'),
-          ),
-          const SizedBox(height: 14),
-          _label('كلمة السر'),
-          TextField(
-            controller: _pass,
-            obscureText: true,
-            textDirection: TextDirection.ltr,
-            onSubmitted: (_) {
-              if (!_busy) _submit();
-            },
-            decoration: _decoration('••••••••'),
-          ),
-          if (_signup) ...[
-            const SizedBox(height: 14),
-            _label('كود إحالة (اختياري)'),
+            _label('كلمة السر'),
             TextField(
-              controller: _referral,
-              textCapitalization: TextCapitalization.characters,
+              controller: _pass,
+              obscureText: true,
               textDirection: TextDirection.ltr,
-              decoration: _decoration('مثال: A1B2C3D4'),
+              onSubmitted: (_) {
+                if (!_busy) _submit();
+              },
+              decoration: _decoration('••••••••'),
             ),
-          ],
-          if (_notice != null) ...[
-            const SizedBox(height: 12),
-            Text(_notice!,
-                style: const TextStyle(color: Colors.green, fontSize: 13)),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(_error!,
-                style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
-            if (_resendFor != null) ...[
-              const SizedBox(height: 6),
-              TextButton(
-                onPressed: _busy ? null : () => _resend(_resendFor!),
-                child: const Text('ابعتلي رسالة التأكيد تاني',
-                    style: TextStyle(color: _orange)),
+            if (_signup) ...[
+              const SizedBox(height: 14),
+              _label('كود إحالة (اختياري)'),
+              TextField(
+                controller: _referral,
+                textCapitalization: TextCapitalization.characters,
+                textDirection: TextDirection.ltr,
+                decoration: _decoration('مثال: A1B2C3D4'),
               ),
             ],
-          ],
-          const SizedBox(height: 18),
-          FilledButton(
-            onPressed: _busy ? null : _submit,
-            child: _busy
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
-                  )
-                : Text(_signup ? 'إنشاء الحساب' : 'دخول'),
-          ),
-          const SizedBox(height: 10),
-          Center(
-            child: TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => setState(() {
+            if (_notice != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _notice!,
+                style: const TextStyle(color: Colors.green, fontSize: 13),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+              ),
+              if (_resendFor != null) ...[
+                const SizedBox(height: 6),
+                TextButton(
+                  onPressed: _busy ? null : () => _resend(_resendFor!),
+                  child: const Text(
+                    'ابعتلي رسالة التأكيد تاني',
+                    style: TextStyle(color: _orange),
+                  ),
+                ),
+              ],
+            ],
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: _busy ? null : _submit,
+              child: _busy
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(_signup ? 'إنشاء الحساب' : 'دخول'),
+            ),
+            const SizedBox(height: 10),
+            Center(
+              child: TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => setState(() {
                         _signup = !_signup;
                         _error = null;
                         _notice = null;
                         _resendFor = null;
                       }),
-              child: Text(
-                _signup ? 'عندك حساب بالفعل؟ سجّل دخول' : 'مفيش حساب؟ اعمل حساب',
-                style: const TextStyle(color: _orange),
+                child: Text(
+                  _signup
+                      ? 'عندك حساب بالفعل؟ سجّل دخول'
+                      : 'مفيش حساب؟ اعمل حساب',
+                  style: const TextStyle(color: _orange),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -448,13 +474,17 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
           if (_notice != null) ...[
             const SizedBox(height: 12),
-            Text(_notice!,
-                style: const TextStyle(color: Colors.green, fontSize: 13)),
+            Text(
+              _notice!,
+              style: const TextStyle(color: Colors.green, fontSize: 13),
+            ),
           ],
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!,
-                style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
+            Text(
+              _error!,
+              style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+            ),
           ],
           const SizedBox(height: 20),
           FilledButton(
@@ -464,7 +494,9 @@ class _AuthScreenState extends State<AuthScreen> {
                     height: 20,
                     width: 20,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : const Text('ابعتلي الرسالة تاني'),
           ),
@@ -473,12 +505,12 @@ class _AuthScreenState extends State<AuthScreen> {
             onPressed: _busy
                 ? null
                 : () => setState(() {
-                      _pendingEmail = null;
-                      _signup = false;
-                      _error = null;
-                      _notice = null;
-                      _email.text = email;
-                    }),
+                    _pendingEmail = null;
+                    _signup = false;
+                    _error = null;
+                    _notice = null;
+                    _email.text = email;
+                  }),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
               foregroundColor: _orange,
@@ -495,58 +527,57 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _googleButton() => OutlinedButton(
-        onPressed: _busy ? null : _google,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
-          backgroundColor: Colors.white,
-          side: BorderSide(color: Colors.grey.shade300),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+    onPressed: _busy ? null : _google,
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size.fromHeight(52),
+      backgroundColor: Colors.white,
+      side: BorderSide(color: Colors.grey.shade300),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    child: const Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          'G',
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF4285F4),
           ),
         ),
-        child: const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'G',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF4285F4),
-              ),
-            ),
-            SizedBox(width: 10),
-            Text(
-              'الدخول بجوجل',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
-              ),
-            ),
-          ],
+        SizedBox(width: 10),
+        Text(
+          'الدخول بجوجل',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: Colors.black87,
+          ),
         ),
-      );
+      ],
+    ),
+  );
 
   Widget _label(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(text,
-            style: const TextStyle(fontSize: 13, color: Colors.black54)),
-      );
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 13, color: Colors.black54),
+    ),
+  );
 
   InputDecoration _decoration(String hint) => InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-      );
+    hintText: hint,
+    filled: true,
+    fillColor: Colors.white,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: Colors.grey.shade300),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: Colors.grey.shade300),
+    ),
+  );
 }
