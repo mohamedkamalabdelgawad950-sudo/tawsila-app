@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../maps.dart';
 import '../models/order_item.dart';
 import '../theme.dart';
 import 'widgets/rate_store_dialog.dart';
@@ -526,6 +527,10 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
             ReorderButton(order: _order, filled: true),
           ],
           const SizedBox(height: 18),
+          const Text('عنوان التوصيل', style: AppText.sectionTitle),
+          const SizedBox(height: 8),
+          _AddressCard(order: _order),
+          const SizedBox(height: 18),
           const Text('خطوات الطلب', style: AppText.sectionTitle),
           const SizedBox(height: 10),
           for (var i = 0; i < steps.length; i++)
@@ -662,6 +667,65 @@ class _CancelOrderDialogState extends State<_CancelOrderDialog> {
           child: const Text('إلغاء الطلب'),
         ),
       ],
+    );
+  }
+}
+
+/// عنوان توصيل الطلب، ومعاه زر يفتح المكان في خرائط جوجل.
+class _AddressCard extends StatelessWidget {
+  final Map<String, dynamic> order;
+
+  const _AddressCard({required this.order});
+
+  @override
+  Widget build(BuildContext context) {
+    final address = '${order['address'] ?? ''}'.trim();
+    final lat = asDouble(order['customer_lat']);
+    final lng = asDouble(order['customer_lng']);
+    if (address.isEmpty && (lat == null || lng == null)) {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.x4),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: AppElevation.cardBorder,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.location_on, size: 18, color: _orange),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  address.isEmpty ? 'موقع الطلب على الخريطة' : address,
+                  style: AppText.body,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.x3),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final opened = await openInMaps(lat: lat, lng: lng, query: address);
+                if (!opened && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('مش قادرين نفتح تطبيق الخرائط.')),
+                  );
+                }
+              },
+              icon: const Icon(Icons.map_outlined, size: 18),
+              label: const Text('افتح في خرائط جوجل'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
