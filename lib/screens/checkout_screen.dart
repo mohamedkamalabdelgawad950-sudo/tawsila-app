@@ -535,6 +535,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         feeFromDistance: '${row['fee_source'] ?? ''}' == 'distance',
       );
       cart.clear();
+      // الطلب ممكن يكون خلّص آخر كمية من صنف، فالكاش بتاع المنيو بقى قديم.
+      Api.clearMenuCache(cart.storeId);
       // بنقفل صفحات السلة والطلب، فالرجوع من شاشة التأكيد بيرجع للرئيسية
       // مش لسلة فاضية.
       Navigator.pushAndRemoveUntil(
@@ -547,6 +549,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       // السيرفر بيرفض لو سعر التوصيل اللي العميل شافه اتغير. مش بنخصم
       // ولا بنزود من غير ما العميل يشوف الرقم الجديد ويوافق عليه.
       final msg = e.toString();
+      // السيرفر قال إن صنف بقى غير متاح: الكاش بقى قديم، بنخرجه عشان
+      // المحاولة الجاية تجيب المنيو الحقيقي.
+      if (msg.contains('item_not_available')) {
+        Api.clearMenuCache(cart.storeId);
+      }
       final minIdx = msg.indexOf('min_order:');
       if (minIdx >= 0) {
         final raw = msg.substring(minIdx + 'min_order:'.length);
