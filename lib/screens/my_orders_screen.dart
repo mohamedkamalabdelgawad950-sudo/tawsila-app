@@ -211,7 +211,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                     );
                     _load();
                   },
-                  leading: const Icon(Icons.receipt_long, color: _orange),
+                  leading: const Icon(Icons.receipt_long, color: AppColors.primaryInk),
                   title: Text('${order['store_name'] ?? ''}'),
                   subtitle: Text(
                     '#${order['order_number'] ?? ''} · ${_timeLabel(order['created_at'] as String?)}',
@@ -549,7 +549,7 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.info_outline, size: 18, color: _orange),
+                  const Icon(Icons.info_outline, size: 18, color: AppColors.primaryInk),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -698,7 +698,7 @@ class _AddressCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.location_on, size: 18, color: _orange),
+              const Icon(Icons.location_on, size: 18, color: AppColors.primaryInk),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
