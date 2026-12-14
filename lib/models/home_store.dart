@@ -13,7 +13,6 @@ class HomeStore {
   final double? latitude;
   final double? longitude;
   final IconData icon;
-  final List<String> productNames;
 
   const HomeStore({
     required this.id,
@@ -27,7 +26,6 @@ class HomeStore {
     this.deliveryMaxMinutes,
     this.latitude,
     this.longitude,
-    this.productNames = const [],
   });
 
   /// وقت التوصيل زي ما هو في الداتابيز، وفاضي لو مش متحدد.
@@ -38,8 +36,7 @@ class HomeStore {
     return '$min-$max د';
   }
 
-  factory HomeStore.fromRow(Map<String, dynamic> row,
-      {List<String> productNames = const []}) {
+  factory HomeStore.fromRow(Map<String, dynamic> row) {
     final category = '${row['category'] ?? ''}';
     return HomeStore(
       id: '${row['id'] ?? ''}',
@@ -53,7 +50,6 @@ class HomeStore {
       latitude: (row['latitude'] as num?)?.toDouble(),
       longitude: (row['longitude'] as num?)?.toDouble(),
       icon: iconForCategory(category),
-      productNames: productNames,
     );
   }
 

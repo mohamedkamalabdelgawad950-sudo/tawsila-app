@@ -468,31 +468,20 @@ class Api {
     return rows.cast<Map<String, dynamic>>();
   }
 
-  /// أسماء الأصناف المتاحة لكل متجر (للنمرو والبحث).
-  /// بنقراها على صفحات، عشان البحث ميضيعش أصناف لما المنيو يكبر.
-  Future<Map<String, List<String>>> fetchMenuNames() async {
-    const pageSize = 1000;
-    final rows = <dynamic>[];
-    var offset = 0;
-    while (true) {
-      final page = await _send('GET', '/rest/v1/menu_items', query: {
-        'select': 'store_id,name',
-        'available': 'eq.true',
-        'order': 'created_at.asc,id.asc',
-        'limit': '$pageSize',
-        'offset': '$offset',
-      }) as List;
-      rows.addAll(page);
-      if (page.length < pageSize) break;
-      offset += pageSize;
-      if (offset > 50000) break; // حماية من أي لوب لا نهائي
-    }
-    final out = <String, List<String>>{};
-    for (final r in rows.cast<Map<String, dynamic>>()) {
-      final id = '${r['store_id'] ?? ''}';
-      final name = '${r['name'] ?? ''}';
-      if (id.isEmpty || name.isEmpty) continue;
-      (out[id] ??= <String>[]).add(name);
+  /// بحث أسماء الأصناف على السيرفر: بيرجع كل متجر فيه صنف متاح مطابق،
+  /// وعدد الأصناف المطابقة جواه.
+  ///
+  /// طلب واحد لكل بحث، بدل ما التطبيق ينزّل كتالوج الأصناف كله (١٢٠ ألف
+  /// صنف في ١٢١ صفحة) على الموبايل عشان يبحث فيه محليًا.
+  Future<Map<String, int>> searchMenuStores(String query) async {
+    final rows = await _send('POST', '/rest/v1/rpc/search_menu_items',
+        body: {'p_query': query}, auth: true) as List;
+    final out = <String, int>{};
+    for (final row in rows) {
+      if (row is! Map) continue;
+      final id = '${row['store_id'] ?? ''}';
+      if (id.isEmpty) continue;
+      out[id] = (row['matches'] as num?)?.toInt() ?? 1;
     }
     return out;
   }
