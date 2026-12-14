@@ -278,10 +278,11 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
 
   Future<void> _refresh() async {
     try {
-      final rows = await Api.instance.myOrders(limit: 100);
-      final found = rows.where((o) => o['id'] == _order['id']).toList();
-      if (!mounted || found.isEmpty) return;
-      setState(() => _order = found.first);
+      // الطلب بمعرّفه: كان بيدوّر في آخر ١٠٠ طلب، فطلب أقدم من كده ما كانش
+      // بيتحدّث. السياسات على السيرفر هي اللي بتحدد مين يقدر يقراه.
+      final found = await Api.instance.orderById('${_order['id'] ?? ''}');
+      if (!mounted || found == null) return;
+      setState(() => _order = found);
     } catch (_) {
       // لو الشبكة وقعت، بنسيب البيانات القديمة زي ما هي.
     }

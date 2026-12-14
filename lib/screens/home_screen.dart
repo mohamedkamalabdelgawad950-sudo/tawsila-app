@@ -5,6 +5,7 @@ import '../api.dart';
 import '../data/home_mock_data.dart';
 import '../models/cart.dart';
 import '../models/favorites.dart';
+import '../models/home_highlights.dart';
 import '../models/home_store.dart';
 import '../search.dart';
 import 'cart_screen.dart';
@@ -43,6 +44,8 @@ class _HomeScreenState extends State<HomeScreen> {
     _setupPush();
     // مفضلة الحساب من السيرفر، من غير ما نعطّل فتح الرئيسية.
     unawaited(Favorites.instance.syncWithAccount());
+    // آخر متجر والأصناف الأكثر طلبًا من طلبات العميل.
+    unawaited(HomeHighlights.instance.refresh());
   }
 
   @override
@@ -382,11 +385,169 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
+        ListenableBuilder(
+          listenable: HomeHighlights.instance,
+          builder: (context, _) => _highlights(),
+        ),
         // الأقسام اللي فيها متاجر بس. القسم الفاضي مكانه شريط التصنيفات
         // فوق، مش كارتين فاضيين في وسط الرئيسية.
         for (final cat in kCategories)
           if (_stores.any((s) => s.category == cat.key)) _buildSection(cat),
       ],
+    );
+  }
+
+  /// «آخر متجر» و«الأصناف اللي بتطلبها كتير» من طلبات العميل.
+  /// ما بيظهرش حاجة لو مفيش حساب مربوط أو مفيش طلبات.
+  Widget _highlights() {
+    final highlights = HomeHighlights.instance;
+    // قراءة بس: المسح وإعادة الجلب بيحصلوا من دورة حياة المصادقة.
+    if (!highlights.hasAnything) return const SizedBox.shrink();
+
+    final lastStore = highlights.lastStoreId == null
+        ? null
+        : _stores.where((s) => s.id == highlights.lastStoreId).firstOrNull;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (lastStore != null) _lastStoreCard(lastStore),
+        if (highlights.topItems.isNotEmpty) ...[
+          const SectionHeader(title: 'الأصناف اللي بتطلبها كتير'),
+          SizedBox(
+            height: 158,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: highlights.topItems.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) => _topItemCard(highlights.topItems[i]),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _lastStoreCard(HomeStore store) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _openStore(store),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFFFD3B0)),
+              color: const Color(0xFFFFF9F4),
+            ),
+            child: Row(
+              children: [
+                Text(store.emoji, style: const TextStyle(fontSize: 26)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('اطلب تاني من',
+                          style: TextStyle(
+                              fontSize: 12, color: Color(0xFF8A4B00))),
+                      Text(store.name,
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+                const Text('شوف المنيو',
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        color: Color(0xFFFF6B00),
+                        fontWeight: FontWeight.w600)),
+                const Icon(Icons.chevron_left, size: 18, color: Color(0xFFFF6B00)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _topItemCard(TopOrderedItem item) {
+    final store = _stores.where((s) => s.id == item.storeId).firstOrNull;
+    return SizedBox(
+      width: 132,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: store == null ? null : () => _openStore(store),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(13)),
+                  child: SizedBox(
+                    height: 64,
+                    width: double.infinity,
+                    child: (item.imageUrl != null && item.imageUrl!.isNotEmpty)
+                        ? Image.network(item.imageUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                _itemPlaceholder(store?.emoji))
+                        : _itemPlaceholder(store?.emoji),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 2),
+                      Text('طلبتها ${item.count} مرة',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 10.5, color: Colors.black54)),
+                      const SizedBox(height: 2),
+                      // السعر بيظهر بس لو المنيو الحالي رجّعه لنفس المتجر.
+                      if (item.price != null)
+                        Text('${money(item.price!)} ج.م',
+                            style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFFFF6B00),
+                                fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _itemPlaceholder(String? emoji) {
+    return Container(
+      color: const Color(0xFFFFF1E5),
+      alignment: Alignment.center,
+      child: Text(emoji ?? '🍽️', style: const TextStyle(fontSize: 26)),
     );
   }
 
