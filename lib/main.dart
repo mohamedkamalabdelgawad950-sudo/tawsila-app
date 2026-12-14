@@ -20,7 +20,13 @@ Future<void> main() async {
   } catch (_) {
     // رابط فيه خطأ (مثلاً المستخدم رفض صلاحية جوجل) — بنكمّل عادي.
   }
+  // لو الجلسة فايربيز وقربت تنتهي بنجددها قبل ما أي شاشة تقرا منها.
+  try {
+    await AuthExtra.refreshIfNeeded();
+  } catch (_) {}
   await Api.instance.restore();
+  // توكن فايربيز ساعة واحدة، فبنجدده طول ما التطبيق مفتوح.
+  AuthExtra.startKeepAlive();
   await Cart.instance.restore();
   await Favorites.instance.restore();
   await Addresses.instance.restore();
