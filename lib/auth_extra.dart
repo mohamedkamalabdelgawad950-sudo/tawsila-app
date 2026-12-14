@@ -56,6 +56,11 @@ class AuthExtra {
       'https://securetoken.googleapis.com/v1/token?key=$_fbKey';
   static const String _claimPath = '/functions/v1/firebase-claim';
 
+  /// مسار فايربيز متاح للتجربة بس، ولما اللينك يبقى فيه ?fbtest=1.
+  /// من غير العلامة دي التسجيل والدخول بيفضلوا على سوبابيز زي الأول.
+  static bool get firebaseTestEnabled =>
+      Uri.base.queryParameters['fbtest'] == '1';
+
   static Map<String, String> get _headers => {
         'apikey': Api.anonKey,
         'Content-Type': 'application/json',
@@ -99,6 +104,14 @@ class AuthExtra {
     required String email,
     required String password,
   }) async {
+    if (!firebaseTestEnabled) {
+      return _supabaseSignUp(
+        name: name,
+        phone: phone,
+        email: email,
+        password: password,
+      );
+    }
     try {
       return await _firebaseSignUp(
         name: name,
@@ -282,6 +295,8 @@ class AuthExtra {
       await prefs.remove(_fbSessionKey);
       return;
     } on ApiException catch (e) {
+      // مسار فايربيز مقفول غير في وضع التجربة.
+      if (!firebaseTestEnabled) rethrow;
       // سوبابيز رفض البيانات: يمكن يكون حساب جديد على فايربيز.
       if (!_looksLikeBadCredentials(e)) rethrow;
       try {
