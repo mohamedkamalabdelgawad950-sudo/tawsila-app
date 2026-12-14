@@ -80,6 +80,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// سحب لتحت: المتاجر + آخر متجر والأصناف الأكثر طلبًا.
+  Future<void> _refreshAll() async {
+    await Future.wait([
+      loadStores(),
+      HomeHighlights.instance.refresh(force: true),
+    ]);
+  }
+
   String _normalizeArabic(String input) => normalizeArabic(input);
 
   bool _matchesSearch(HomeStore store, String normalizedQuery) {
@@ -304,7 +312,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return RefreshIndicator(
-      onRefresh: loadStores,
+      onRefresh: _refreshAll,
       child: _content(),
     );
   }
