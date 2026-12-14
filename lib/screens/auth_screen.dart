@@ -13,6 +13,7 @@ import '../auth_nav.dart';
 import '../models/addresses.dart';
 import '../models/favorites.dart';
 import '../referral.dart';
+import '../theme.dart';
 
 class AuthScreen extends StatefulWidget {
   /// رقم الموبايل اللي العميل كتبه في صفحة الطلب، عشان ميكتبهوش تاني.
@@ -304,7 +305,7 @@ class _AuthScreenState extends State<AuthScreen> {
         appBar: AppBar(
           title: Text(_signup ? 'حساب جديد' : 'تسجيل الدخول'),
           backgroundColor: _orange,
-          foregroundColor: Colors.white,
+          foregroundColor: AppColors.text,
         ),
         body: ListView(
           padding: const EdgeInsets.all(20),
@@ -418,7 +419,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       width: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: AppColors.text,
                       ),
                     )
                   : Text(_signup ? 'إنشاء الحساب' : 'دخول'),
@@ -454,7 +455,7 @@ class _AuthScreenState extends State<AuthScreen> {
       appBar: AppBar(
         title: const Text('تأكيد البريد'),
         backgroundColor: _orange,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.text,
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
@@ -495,7 +496,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     width: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: AppColors.text,
                     ),
                   )
                 : const Text('ابعتلي الرسالة تاني'),

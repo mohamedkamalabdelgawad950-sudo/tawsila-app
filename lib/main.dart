@@ -8,6 +8,7 @@ import 'models/addresses.dart';
 import 'models/cart.dart';
 import 'models/favorites.dart';
 import 'start_gate.dart';
+import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -60,7 +61,7 @@ class TawsilaApp extends StatelessWidget {
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             backgroundColor: const Color(0xFFFF6B00),
-            foregroundColor: Colors.white,
+            foregroundColor: AppColors.text,
             minimumSize: const Size.fromHeight(52),
             textStyle: const TextStyle(
               fontSize: 16,

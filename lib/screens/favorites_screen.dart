@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../models/favorites.dart';
 import '../models/home_store.dart';
+import '../theme.dart';
 import 'store_screen.dart';
 
 const Color _orange = Color(0xFFFF6B00);
@@ -86,7 +87,7 @@ class _FavoritesScreenState extends State<FavoritesScreen>
       appBar: AppBar(
         title: const Text('المفضلة'),
         backgroundColor: _orange,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.text,
         actions: [
           IconButton(
             onPressed: _refresh,
@@ -96,9 +97,9 @@ class _FavoritesScreenState extends State<FavoritesScreen>
         ],
         bottom: TabBar(
           controller: _tabs,
-          indicatorColor: Colors.white,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
+          indicatorColor: AppColors.text,
+          labelColor: AppColors.text,
+          unselectedLabelColor: AppColors.text.withValues(alpha: 0.85),
           tabs: const [
             Tab(text: 'المتاجر'),
             Tab(text: 'الأصناف'),

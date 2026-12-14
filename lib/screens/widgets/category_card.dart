@@ -16,7 +16,7 @@ class CategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? Colors.white : AppColors.text;
+    final fg = AppColors.text;
 
     return Material(
       color: Colors.transparent,
