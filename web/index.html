@@ -89,22 +89,20 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script>
     // الدخول بجوجل عن طريق فايربيز. بترجع JSON فيه التوكنات، والتطبيق
     // بيكمّل بنفس مساره (claim ثم بروفايل ثم جلسة).
-    // الدخول بجوجل عن طريق Google Identity Services: بنجيب توكن جوجل
-    // من جوجل نفسها في الصفحة، وبعدين بنسجّل بيه في فايربيز. مفيش صفحة
-    // وسيطة ولا تحويل، فمفيش storage برّه الصفحة يضيع.
+    // الدخول بجوجل بالتحويل: الصفحة بتروح لجوجل وبترجع. مفيش نافذة منبثقة
+    // عشان مفيش opener يضيع.
     function tawsilaFirebase() {
       if (!window.firebase || !firebase.auth) {
         throw new Error('firebase_sdk_missing');
       }
       if (!firebase.apps.length) {
         firebase.initializeApp({
-          apiKey: 'AIzaSyBC2-P18PTM9N1UkOb2IGNOEasKEi_2-TY',
+          apiKey: 'AIzaSyBC2-P18MTM9N1UkOb2IGNOEasKEi_2-TY',
           authDomain: 'tawsila-8a888.firebaseapp.com',
           projectId: 'tawsila-8a888'
         });
@@ -112,56 +110,22 @@
       return firebase.auth();
     }
 
-    var TAWSILA_GOOGLE_CLIENT_ID =
-      '599299625649-0euattpiautvm90hdion2ddrrs9sovoq.apps.googleusercontent.com';
-
-    // الدخول كله في دالة واحدة: بنفتح نافذة جوجل من نفس ضغطة العميل
-    // (token client)، بناخد الـid_token، وبنسجّله في فايربيز على طول.
-    // مفيش صفحة وسيطة ولا storage برّه الصفحة.
-    // بنستنى SDK جوجل لو لسه بيحمّل، بدل ما نفشل على طول أو نعطّل
-    // تحميل التطبيق نفسه.
-    async function tawsilaWaitForGis(ms) {
-      var deadline = Date.now() + (ms || 15000);
-      while (Date.now() < deadline) {
-        if (window.google && google.accounts && google.accounts.oauth2) return;
-        await new Promise(function (r) { setTimeout(r, 250); });
-      }
-      throw new Error('gis_sdk_missing');
-    }
-
+    // بتبدأ التحويل. لو رجعت لأي سبب من غير ما تحوّل، دي غلطة.
     window.tawsilaGoogleSignIn = async function () {
       var auth = tawsilaFirebase();
-      await tawsilaWaitForGis(15000);
-      var googleIdToken = await new Promise(function (resolve, reject) {
-        var client = google.accounts.oauth2.initTokenClient({
-          client_id: TAWSILA_GOOGLE_CLIENT_ID,
-          scope: 'openid email profile',
-          callback: function (resp) {
-            if (resp && resp.error) {
-              reject(new Error('gis_token_error: ' + resp.error));
-              return;
-            }
-            if (!resp || !resp.id_token) {
-              reject(new Error('gis_no_id_token: ' +
-                JSON.stringify(resp || {}).slice(0, 200)));
-              return;
-            }
-            resolve(resp.id_token);
-          },
-          error_callback: function (err) {
-            reject(new Error('gis_error_callback: ' +
-              JSON.stringify(err || {}).slice(0, 200)));
-          }
-        });
-        client.requestAccessToken();
-      });
-      var cred;
-      try {
-        cred = await auth.signInWithCredential(
-          firebase.auth.GoogleAuthProvider.credential(googleIdToken));
-      } catch (e) {
-        throw new Error('firebase_credential_rejected: ' +
-          (e && (e.code || e.message) ? (e.code + ' | ' + e.message) : String(e)));
+      var provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      await auth.signInWithRedirect(provider);
+      throw new Error('google_redirect_did_not_navigate');
+    };
+
+    // بتتنادى أول ما التطبيق يقوم بعد الرجوع من جوجل. بترجع JSON فيه
+    // idToken، أو نص فاضي لو مفيش تحويل راجع.
+    window.tawsilaGoogleRedirectResult = async function () {
+      var auth = tawsilaFirebase();
+      var cred = await auth.getRedirectResult();
+      if (!cred || !cred.user) {
+        return '';
       }
       var idToken = await cred.user.getIdToken();
       return JSON.stringify({ idToken: idToken });
