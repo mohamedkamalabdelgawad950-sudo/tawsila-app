@@ -17,7 +17,7 @@ class CartScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('السلة'),
         backgroundColor: _orange,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.text,
       ),
       body: ListenableBuilder(
         listenable: Cart.instance,

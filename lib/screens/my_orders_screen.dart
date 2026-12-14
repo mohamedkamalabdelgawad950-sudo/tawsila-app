@@ -119,7 +119,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
       appBar: AppBar(
         title: const Text('طلباتي'),
         backgroundColor: _orange,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.text,
         actions: [
           IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
         ],
@@ -231,18 +231,37 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                                   : AppColors.primarySoft),
                           borderRadius: BorderRadius.circular(AppRadius.pill),
                         ),
-                        child: Text(
-                          _statusLabels[status] ?? status,
-                          style: TextStyle(
-                            fontSize: 11,
-                            height: 1.4,
-                            fontWeight: FontWeight.w700,
-                            color: status == 'cancelled'
-                                ? AppColors.danger
-                                : (status == 'done'
-                                    ? AppColors.success
-                                    : AppColors.primary),
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              status == 'cancelled'
+                                  ? Icons.close
+                                  : (status == 'done'
+                                      ? Icons.check_circle
+                                      : Icons.local_shipping_outlined),
+                              size: 12,
+                              color: status == 'cancelled'
+                                  ? AppColors.danger
+                                  : (status == 'done'
+                                      ? AppColors.success
+                                      : AppColors.primaryInk),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _statusLabels[status] ?? status,
+                              style: TextStyle(
+                                fontSize: 11,
+                                height: 1.4,
+                                fontWeight: FontWeight.w700,
+                                color: status == 'cancelled'
+                                    ? AppColors.danger
+                                    : (status == 'done'
+                                        ? AppColors.success
+                                        : AppColors.primaryInk),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -314,7 +333,7 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(cancelled ? Icons.close : Icons.check,
-                    size: 16, color: Colors.white),
+                    size: 16, color: AppColors.text),
               ),
               if (!isLast)
                 Expanded(child: Container(width: 2, color: AppColors.line)),
@@ -406,7 +425,7 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
       appBar: AppBar(
         title: Text('طلب رقم ${_order['order_number'] ?? ''}'),
         backgroundColor: _orange,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.text,
         actions: [
           IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
         ],
@@ -442,18 +461,37 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
                                 : AppColors.primarySoft),
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
-                      child: Text(
-                        _statusLabels[_status] ?? _status,
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.4,
-                          fontWeight: FontWeight.w700,
-                          color: _status == 'cancelled'
-                              ? AppColors.danger
-                              : (_status == 'done'
-                                  ? AppColors.success
-                                  : AppColors.primary),
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _status == 'cancelled'
+                                ? Icons.close
+                                : (_status == 'done'
+                                    ? Icons.check_circle
+                                    : Icons.local_shipping_outlined),
+                            size: 14,
+                            color: _status == 'cancelled'
+                                ? AppColors.danger
+                                : (_status == 'done'
+                                    ? AppColors.success
+                                    : AppColors.primaryInk),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _statusLabels[_status] ?? _status,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.4,
+                              fontWeight: FontWeight.w700,
+                              color: _status == 'cancelled'
+                                  ? AppColors.danger
+                                  : (_status == 'done'
+                                      ? AppColors.success
+                                      : AppColors.primaryInk),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],

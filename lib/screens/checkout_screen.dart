@@ -586,7 +586,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       appBar: AppBar(
         title: const Text('إتمام الطلب'),
         backgroundColor: _orange,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.text,
       ),
       body: ListenableBuilder(
         listenable: cart,
@@ -733,7 +733,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             height: 20,
                             width: 20,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
+                                strokeWidth: 2, color: AppColors.text),
                           )
                         : const Text('تأكيد الطلب'),
                   ),
@@ -967,7 +967,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               color: _orange,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.check, size: 13, color: Colors.white),
+            child: const Icon(Icons.check, size: 13, color: AppColors.text),
           ),
         ],
       ),
@@ -1046,7 +1046,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
+                          strokeWidth: 2, color: AppColors.text),
                     )
                   : const Text('تطبيق الكود'),
             ),

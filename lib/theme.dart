@@ -8,6 +8,9 @@ class AppColors {
   static const primary = Color(0xFFFF6B00);
   static const primaryPressed = Color(0xFFE55F00);
   static const primarySoft = Color(0xFFFFF1E5);
+
+  /// برتقالي مقروء كنص/أيقونة على خلفية فاتحة (٥.١٨:١ على الأبيض).
+  static const primaryInk = Color(0xFFC2410C);
   static const background = Color(0xFFF7F7F9);
   static const surface = Color(0xFFFFFFFF);
   static const text = Color(0xFF14161A);
@@ -83,7 +86,7 @@ class AppText {
   static const priceUnit = TextStyle(
       fontSize: 12, fontWeight: FontWeight.w400, color: AppColors.textMuted, height: 1.2);
   static const onPrimary = TextStyle(
-      fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white, height: 1.2);
+      fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text, height: 1.2);
 }
 
 ThemeData buildAppTheme() {
@@ -110,7 +113,7 @@ ThemeData buildAppTheme() {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.text,
         minimumSize: const Size.fromHeight(52),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -145,14 +148,14 @@ ThemeData buildAppTheme() {
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.primary,
-      foregroundColor: Colors.white,
+      foregroundColor: AppColors.text,
       elevation: 0,
       centerTitle: true,
       titleTextStyle: TextStyle(
         fontFamily: AppText.family,
         fontSize: 20,
         fontWeight: FontWeight.w700,
-        color: Colors.white,
+        color: AppColors.text,
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -174,4 +177,35 @@ ThemeData buildAppTheme() {
       ),
     ),
   );
+}
+
+/// بيغمّق نص الأزرار المليانة وشريط العنوان للشاشة اللي جواه بس.
+/// مش بيلمس أي شاشة تانية ومش بيغيّر الثيم العام.
+class A11yScope extends StatelessWidget {
+  final Widget child;
+
+  const A11yScope({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context);
+    final appBar = base.appBarTheme;
+    return Theme(
+      data: base.copyWith(
+        appBarTheme: appBar.copyWith(
+          foregroundColor: AppColors.text,
+          iconTheme: const IconThemeData(color: AppColors.text),
+          titleTextStyle: (appBar.titleTextStyle ??
+                  const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))
+              .copyWith(color: AppColors.text),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: (base.filledButtonTheme.style ?? const ButtonStyle()).copyWith(
+            foregroundColor: const WidgetStatePropertyAll(AppColors.text),
+          ),
+        ),
+      ),
+      child: child,
+    );
+  }
 }
