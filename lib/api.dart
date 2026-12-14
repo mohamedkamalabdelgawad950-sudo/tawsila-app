@@ -179,7 +179,37 @@ class Api {
   /// بطيء، بدل ما الشاشة تفضل على اللودر للأبد.
   static const Duration _timeout = Duration(seconds: 25);
 
-  Session? _session;
+  Session? _sessionValue;
+
+  /// الجلسة. أي تغيير فيها (دخول، خروج، تبديل حساب) بيتبلّغ للمستمعين.
+  Session? get _session => _sessionValue;
+
+  set _session(Session? value) {
+    final before = _sessionValue?.userId;
+    _sessionValue = value;
+    final after = value?.userId;
+    if (before == after) return;
+    for (final listener in List.of(_accountListeners)) {
+      try {
+        listener(after);
+      } catch (_) {
+        // مستمع غلط ما يوقفش تسجيل الدخول.
+      }
+    }
+  }
+
+  final List<void Function(String? accountId)> _accountListeners = [];
+
+  /// بيتنادى لما الحساب النشط يتغير: تسجيل دخول، خروج، أو تبديل حساب.
+  /// بيرجّع معرّف الحساب الجديد (null = مفيش حساب).
+  void addAccountListener(void Function(String? accountId) listener) {
+    if (!_accountListeners.contains(listener)) _accountListeners.add(listener);
+  }
+
+  void removeAccountListener(void Function(String? accountId) listener) {
+    _accountListeners.remove(listener);
+  }
+
   Profile? _profile;
 
   bool get isLoggedIn => _session != null;
@@ -703,6 +733,20 @@ class Api {
     ];
   }
 
+  /// طلب واحد بمعرّفه من طلبات العميل. بيرجّع null لو مش موجود.
+  /// سياسات الداتابيز هي اللي بتحدد مين يقدر يقراه.
+  Future<Map<String, dynamic>?> orderById(String id) async {
+    if (id.isEmpty) return null;
+    final data = await _send('GET', '/rest/v1/orders', auth: true, query: {
+      'select': _ordersSelect,
+      'id': 'eq.$id',
+      'limit': '1',
+    });
+    if (data is! List || data.isEmpty) return null;
+    final row = data.first;
+    return row is Map ? Map<String, dynamic>.from(row) : null;
+  }
+
   /// مؤشر الترقيم: وقت الطلب + معرّفه (لما يكون فيه أكتر من طلب في نفس الثانية).
   static String? ordersCursorOf(Map<String, dynamic> order) {
     final createdAt = '${order['created_at'] ?? ''}';
@@ -754,6 +798,35 @@ class Api {
       hasMore: hasMore && cursor != null,
       nextCursor: cursor,
     );
+  }
+
+  /// أصناف المنيو الحالية لأزواج (متجر، صنف).
+  ///
+  /// المفتاح `store_id|name` — عشان صنف بنفس الاسم في متجرين ما ياخدش سعر
+  /// متجر تاني. اللي مش موجود في المنيو الحالي مش بيرجع، وساعتها الشاشة
+  /// بتخفي السعر بدل ما تعرض سعر قديم.
+  Future<Map<String, Map<String, dynamic>>> menuItemsFor(
+      List<({String storeId, String name})> items) async {
+    if (items.isEmpty) return const {};
+    final wanted = {for (final i in items) '${i.storeId}|${i.name}'};
+    final names = items.map((i) => i.name).toSet().toList();
+    try {
+      final data = await _send('GET', '/rest/v1/menu_items', query: {
+        'select': 'name,price,image_url,store_id',
+        'name': 'in.(${names.map((n) => '"${n.replaceAll('"', '')}"').join(',')})',
+      });
+      if (data is! List) return const {};
+      final out = <String, Map<String, dynamic>>{};
+      for (final row in data) {
+        if (row is! Map) continue;
+        final key = '${row['store_id'] ?? ''}|${row['name'] ?? ''}';
+        if (!wanted.contains(key)) continue;
+        out[key] = Map<String, dynamic>.from(row);
+      }
+      return out;
+    } catch (_) {
+      return const {};
+    }
   }
 
   // ---------- PUSH ----------
