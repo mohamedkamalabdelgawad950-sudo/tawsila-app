@@ -341,22 +341,16 @@ class AuthExtra {
       return false;
     }
     final idToken = '${data['idToken'] ?? ''}';
-    final refreshToken = '${data['refreshToken'] ?? ''}';
     if (idToken.isEmpty) {
       throw ApiException('الدخول بجوجل رجع من غير توكن. جرّب تاني.',
           code: 'google_no_id_token');
     }
-    // نسخة الويب من فايربيز مش بتدّي refreshToken، والجلسة عندنا محتاجة
-    // واحد. بنقول السبب صريح بدل ما الدخول يفشل في صمت.
-    if (refreshToken.isEmpty) {
-      throw ApiException('نسخة الويب مش بترجع refresh token.',
-          code: 'google_no_refresh_token');
-    }
 
+    // فايربيز على الويب مش بيدّي refresh token، وسوبابيز بتقبل الـID token
+    // نفسه كـbearer (third-party auth). فالتوكن هو الجلسة، وتجديده بعد كده
+    // بيحصل من SDK في المتصفح (googleIdToken) في _refreshIfNeeded.
     await _firebaseClaim(idToken);
-    final fresh = await _firebaseRefreshTokens(refreshToken);
-    final newId = '${fresh['id_token'] ?? ''}';
-    final bearer = newId.isEmpty ? idToken : newId;
+    final bearer = idToken;
 
     // ربط الحساب القديم: لو فيه حساب سوبابيز بنفس الإيميل المتأكد، الدالة
     // دي بتوصل auth_uid بيه، فالحساب بيرجع لنفس البروفايل ونفس الطلبات.
@@ -374,10 +368,10 @@ class AuthExtra {
     );
     await _saveFirebaseSession(
       accessToken: bearer,
-      refreshToken: '${fresh['refresh_token'] ?? refreshToken}',
+      refreshToken: '',
       userId: profileId,
       email: '',
-      expiresIn: int.tryParse('${fresh['expires_in'] ?? '3600'}') ?? 3600,
+      expiresIn: 3600,
     );
     return true;
   }
@@ -559,6 +553,7 @@ class AuthExtra {
           DateTime.now().millisecondsSinceEpoch ~/ 1000 + expiresIn - 60,
       'user_id': userId,
       'email': email,
+      'firebase': true,
     };
     await prefs.setString(_sessionKey, jsonEncode(session));
     await prefs.setBool(_fbSessionKey, true);
