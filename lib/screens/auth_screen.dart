@@ -54,13 +54,49 @@ class _AuthScreenState extends State<AuthScreen> {
   void initState() {
     super.initState();
     _phone.text = widget.initialPhone;
-    // لو الدخول بجوجل فشل وقت تشغيل التطبيق (تحويل رجع من غير نتيجة)،
-    // بنعرض السبب هنا مرة واحدة بدل ما العميل يشوف شاشة ساكتة.
-    final startup = AuthExtra.startupError;
-    if (startup != null && startup.isNotEmpty) {
-      AuthExtra.startupError = null;
-      _error = startup;
+  }
+
+  /// زر جوجل الحقيقي رجّع توكن من الصفحة: بنكمّل على نفس مسار الحساب
+  /// الجديد (claim ثم بروفايل ثم جلسة) وبعدها بنفتح الرئيسية.
+  Future<void> _googleTokens(String tokensJson) async {
+    setState(() {
+      _error = null;
+      _notice = null;
+      _busy = true;
+    });
+    try {
+      final ok = await AuthExtra.completeFirebaseGoogle(tokensJson);
+      if (!ok) {
+        throw ApiException('الدخول بجوجل رجع من غير جلسة. جرّب تاني.',
+            code: 'google_no_session');
+      }
+      AuthVerify.invalidateSession();
+      await AuthExtra.finishRedirect();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _finish();
+    } catch (e) {
+      debugPrint('google credential sign-in failed: $e');
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = (e is ApiException && e.code.startsWith('google_'))
+            ? 'الدخول بجوجل مش شغال دلوقتي. جرّب تاني بعد شوية، أو كمّل بالإيميل وكلمة السر.'
+            : arabicError(e);
+      });
     }
+  }
+
+  /// سبب فشل الدخول بجوجل جاي من الصفحة نفسها (جوجل أو فايربيز).
+  /// بنقوله للعميل بدل ما الزر يفضل ساكت.
+  void _googleFailed(String message) {
+    debugPrint('google sign-in failed: $message');
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error =
+          'الدخول بجوجل مش شغال دلوقتي. جرّب تاني بعد شوية، أو كمّل بالإيميل وكلمة السر.';
+    });
   }
 
   @override
@@ -554,36 +590,13 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
-  Widget _googleButton() => OutlinedButton(
-    onPressed: _busy ? null : _google,
-    style: OutlinedButton.styleFrom(
-      minimumSize: const Size.fromHeight(52),
-      backgroundColor: Colors.white,
-      side: BorderSide(color: Colors.grey.shade300),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-    ),
-    child: const Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(
-          'G',
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF4285F4),
-          ),
-        ),
-        SizedBox(width: 10),
-        Text(
-          'الدخول بجوجل',
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-            color: Colors.black87,
-          ),
-        ),
-      ],
-    ),
+  /// زر جوجل: على الويب ده زر جوجل الحقيقي جوه platform view (الدوسة
+  /// بتوصل لجوجل نفسها)، وعلى الموبايل زر عادي بيكمّل بالمسار القديم.
+  Widget _googleButton() => googleSignInWidget(
+    enabled: !_busy,
+    onTokens: _googleTokens,
+    onError: _googleFailed,
+    onUnavailable: _google,
   );
 
   Widget _label(String text) => Padding(
