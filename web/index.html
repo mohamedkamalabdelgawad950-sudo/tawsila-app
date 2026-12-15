@@ -82,62 +82,194 @@
 </head>
 <body>
   <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
+    ملاحظة مهمة: مفيش أي سكربت خارجي بيتحمّل بشكل بيوقف الصفحة.
+    كل سكربت من برّه (فايربيز، جوجل) بيتحمّل وقت الحاجة وبشكل غير معطّل،
+    عشان أي تعطيل في الشبكة ما يسيبش العميل قصاد شاشة بيضا.
   -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+
+  <!-- سكربتات فايربيز: async، وبنستناها في الدوال اللي محتاجاها. -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" async></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" async></script>
   <script>
-    // الدخول بجوجل عن طريق فايربيز. بترجع JSON فيه التوكنات، والتطبيق
-    // بيكمّل بنفس مساره (claim ثم بروفايل ثم جلسة).
-    // الدخول بجوجل بالتحويل: الصفحة بتروح لجوجل وبترجع. مفيش نافذة منبثقة
-    // عشان مفيش opener يضيع.
+    var TAWSILA_FIREBASE_CONFIG = {
+      apiKey: 'AIzaSyBC2-P18MTM9N1UkOb2IGNOEasKEi_2-TY',
+      authDomain: 'tawsila-8a888.firebaseapp.com',
+      projectId: 'tawsila-8a888'
+    };
+    var TAWSILA_GOOGLE_CLIENT_ID =
+      '599299625649-0euattpiautvm90hdion2ddrrs9sovoq.apps.googleusercontent.com';
+    var TAWSILA_GIS_SRC = 'https://accounts.google.com/gsi/client';
+
+    // بنستنى سكربت خارجي لحد مدة معينة بدل ما نفشل على طول.
+    function _tawsilaWaitFor(check, ms) {
+      return new Promise(function (resolve, reject) {
+        var deadline = Date.now() + (ms || 15000);
+        (function tick() {
+          var value = null;
+          try {
+            value = check();
+          } catch (e) {
+            value = null;
+          }
+          if (value) {
+            resolve(value);
+            return;
+          }
+          if (Date.now() > deadline) {
+            reject(new Error('timeout'));
+            return;
+          }
+          setTimeout(tick, 200);
+        })();
+      });
+    }
+
+    function tawsilaWaitForFirebase(ms) {
+      return _tawsilaWaitFor(function () {
+        return window.firebase && firebase.auth ? firebase : null;
+      }, ms).catch(function () {
+        throw new Error('firebase_sdk_missing');
+      });
+    }
+
     function tawsilaFirebase() {
       if (!window.firebase || !firebase.auth) {
         throw new Error('firebase_sdk_missing');
       }
       if (!firebase.apps.length) {
-        firebase.initializeApp({
-          apiKey: 'AIzaSyBC2-P18MTM9N1UkOb2IGNOEasKEi_2-TY',
-          authDomain: 'tawsila-8a888.firebaseapp.com',
-          projectId: 'tawsila-8a888'
-        });
+        firebase.initializeApp(TAWSILA_FIREBASE_CONFIG);
       }
       return firebase.auth();
     }
 
-    // بتبدأ التحويل. لو رجعت لأي سبب من غير ما تحوّل، دي غلطة.
-    window.tawsilaGoogleSignIn = async function () {
-      var auth = tawsilaFirebase();
-      var provider = new firebase.auth.GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      await auth.signInWithRedirect(provider);
-      throw new Error('google_redirect_did_not_navigate');
+    // ---------- الدخول بجوجل (Google Identity Services) ----------
+
+    var _gisLoading = null;
+
+    // بتحمّل SDK جوجل مرة واحدة، من غير ما تعطّل الصفحة.
+    function tawsilaLoadGis() {
+      if (window.google && google.accounts && google.accounts.id) {
+        return Promise.resolve();
+      }
+      if (_gisLoading) return _gisLoading;
+      _gisLoading = new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = TAWSILA_GIS_SRC;
+        s.async = true;
+        s.onload = function () {
+          if (window.google && google.accounts && google.accounts.id) {
+            resolve();
+          } else {
+            reject(new Error('gis_sdk_missing'));
+          }
+        };
+        s.onerror = function () {
+          reject(new Error('gis_sdk_load_failed'));
+        };
+        document.head.appendChild(s);
+        setTimeout(function () {
+          reject(new Error('gis_sdk_timeout'));
+        }, 20000);
+      });
+      // لو فشلت مرة، بنسمح بمحاولة تانية بعدين.
+      _gisLoading.catch(function () {
+        _gisLoading = null;
+      });
+      return _gisLoading;
+    }
+
+    var _tawsilaGoogleCallback = null;
+
+    // فلاتر بيسجّل الدالة اللي بتستقبل نتيجة الدخول.
+    window.tawsilaGoogleSetCallback = function (fn) {
+      _tawsilaGoogleCallback = fn;
     };
 
-    // بتتنادى أول ما التطبيق يقوم بعد الرجوع من جوجل. بترجع JSON فيه
-    // idToken، أو نص فاضي لو مفيش تحويل راجع.
-    window.tawsilaGoogleRedirectResult = async function () {
-      var auth = tawsilaFirebase();
-      var cred = await auth.getRedirectResult();
-      if (!cred || !cred.user) {
-        return '';
+    function _tawsilaGoogleDeliver(payload) {
+      if (typeof _tawsilaGoogleCallback !== 'function') {
+        console.error('tawsila: google result with no callback', payload);
+        return;
       }
-      var idToken = await cred.user.getIdToken();
-      return JSON.stringify({ idToken: idToken });
+      try {
+        _tawsilaGoogleCallback(payload);
+      } catch (e) {
+        console.error('tawsila: google callback failed', e);
+      }
+    }
+
+    // بيرسم زر جوجل الحقيقي جوه عنصر DOM اللي فلاتر عامله platform view.
+    // بيرجع '' لو نجح، أو سبب الفشل لو ماقدرش.
+    window.tawsilaGoogleMountButton = async function (hostId) {
+      var host = document.getElementById(hostId);
+      if (!host) return 'gis_host_missing';
+      try {
+        await tawsilaLoadGis();
+      } catch (e) {
+        return String((e && e.message) || e);
+      }
+      try {
+        google.accounts.id.initialize({
+          client_id: TAWSILA_GOOGLE_CLIENT_ID,
+          callback: _tawsilaGoogleOnCredential,
+          ux_mode: 'popup',
+          auto_select: false,
+          cancel_on_tap_outside: true,
+          itp_support: false
+        });
+        host.innerHTML = '';
+        google.accounts.id.renderButton(host, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'rectangular',
+          logo_alignment: 'left',
+          width: 320,
+          locale: 'ar'
+        });
+        return '';
+      } catch (e) {
+        return String((e && e.message) || e);
+      }
     };
+
+    // جوجل بترجع credential بعد الدوسة. بنسجّل بيه في فايربيز وبنبعت
+    // الـID token لفلاتر. مفيش أي تخزين برّه الصفحة.
+    async function _tawsilaGoogleOnCredential(resp) {
+      try {
+        if (!resp || !resp.credential) {
+          throw new Error('gis_no_credential');
+        }
+        var fb = await tawsilaWaitForFirebase(15000);
+        if (!fb.apps.length) {
+          fb.initializeApp(TAWSILA_FIREBASE_CONFIG);
+        }
+        var auth = fb.auth();
+        var cred = fb.auth.GoogleAuthProvider.credential(resp.credential);
+        var result = await auth.signInWithCredential(cred);
+        if (!result || !result.user) {
+          throw new Error('firebase_no_user');
+        }
+        var idToken = await result.user.getIdToken();
+        if (!idToken) {
+          throw new Error('firebase_empty_id_token');
+        }
+        _tawsilaGoogleDeliver(JSON.stringify({ ok: true, idToken: idToken }));
+      } catch (e) {
+        var reason = (e && (e.code || e.message)) || String(e);
+        console.error('tawsila: google sign-in failed', reason);
+        _tawsilaGoogleDeliver(JSON.stringify({ ok: false, error: String(reason) }));
+      }
+    }
 
     // توكن جديد للحساب الحالي. التطبيق بيستخدمه لتجديد جلسة فايربيز،
     // لأن نسخة الويب مش بتدّي refresh token.
     window.tawsilaGoogleIdToken = async function () {
-      if (!window.firebase || !firebase.auth) {
-        throw new Error('firebase_sdk_missing');
+      var fb = await tawsilaWaitForFirebase(15000);
+      if (!fb.apps.length) {
+        fb.initializeApp(TAWSILA_FIREBASE_CONFIG);
       }
-      var user = firebase.auth().currentUser;
+      var user = fb.auth().currentUser;
       if (!user) {
         throw new Error('no_current_user');
       }
