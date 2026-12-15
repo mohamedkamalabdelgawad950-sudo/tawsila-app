@@ -10,13 +10,17 @@ permissions:
   pages: write
   id-token: write
 
+# البيلد بيتلغي لو دخل بوش جديد (توفير وقت)، لكن النشر نفسه مابيتلغيش أبدًا،
+# عشان مفيش ديبلاي يوقف في النص ويسيب الموقع ناقص.
 concurrency:
-  group: pages
+  group: pages-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      bundle_sha: ${{ steps.hash.outputs.bundle_sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,6 +38,38 @@ jobs:
 
       - name: Build web
         run: flutter build web --release --base-href "/tawsila-app/" --pwa-strategy=none
+
+      # اسم ملف الكود بياخد بصمة الكوميت، فالمتصفح اللي معاه index.html جديد
+      # عمره ما يشغّل main.dart.js قديم من الكاش. لو التغيير مش اشتغل،
+      # الخطوة اللي بعدها بتفشل البيلد قبل النشر (مش بننشر على الأمل).
+      - name: Stamp the commit into the bundle URL
+        run: |
+          set -euo pipefail
+          sed -i 's|"mainJsPath":"main.dart.js"|"mainJsPath":"main.dart.js?v='"${GITHUB_SHA}"'"|' build/web/flutter_bootstrap.js
+          grep -q "main.dart.js?v=${GITHUB_SHA}" build/web/flutter_bootstrap.js || { echo "bootstrap was not stamped"; exit 1; }
+          printf '%s' "${GITHUB_SHA}" > build/web/build-id.txt
+          cat build/web/build-id.txt
+
+      - name: Guard the artifact before publishing
+        run: |
+          set -euo pipefail
+          test -s build/web/main.dart.js || { echo "main.dart.js missing"; exit 1; }
+          SIZE=$(wc -c < build/web/main.dart.js)
+          echo "main.dart.js bytes: $SIZE"
+          [ "$SIZE" -gt 1000000 ] || { echo "main.dart.js too small ($SIZE bytes)"; exit 1; }
+          grep -q 'tawsilaGoogleMountButton' build/web/index.html || { echo "index.html is missing the Google button hooks"; exit 1; }
+          grep -q 'tawsilaRegisterPush' build/web/index.html || { echo "index.html is missing the push hook"; exit 1; }
+          grep -q 'gsi/client' build/web/index.html || { echo "index.html is missing the Google client loader"; exit 1; }
+          grep -q "main.dart.js?v=${GITHUB_SHA}" build/web/flutter_bootstrap.js || { echo "build id missing from the bootstrap"; exit 1; }
+
+      - name: Hash the bundle
+        id: hash
+        run: |
+          set -euo pipefail
+          SHA=$(sha256sum build/web/main.dart.js | cut -d' ' -f1)
+          echo "bundle_sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "$SHA  main.dart.js" > build/web/main.dart.sha256
+          cat build/web/main.dart.sha256
 
       - name: Add source ZIP to the site
         run: |
@@ -68,6 +104,10 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # النشر بيستنى دوره بدل ما يتلغي.
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -75,3 +115,32 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  verify:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - name: The served bundle must be the bundle we just built
+        run: |
+          set -euo pipefail
+          BASE="https://mohamedkamalabdelgawad950-sudo.github.io/tawsila-app"
+          WANT="${{ needs.build.outputs.bundle_sha }}"
+          echo "expected bundle sha256: $WANT"
+          ID=""
+          for i in $(seq 1 20); do
+            ID=$(curl -sf "$BASE/build-id.txt?cb=$RANDOM-$i" || true)
+            if [ "$ID" = "${GITHUB_SHA}" ]; then echo "build id served: $ID"; break; fi
+            echo "waiting for build id (served: '${ID}')"; sleep 15
+          done
+          test "$ID" = "${GITHUB_SHA}" || { echo "served build id does not match ${GITHUB_SHA}"; exit 1; }
+          GOT=$(curl -sf "$BASE/main.dart.js?v=${GITHUB_SHA}" | sha256sum | cut -d' ' -f1)
+          echo "served bundle sha256:     $GOT"
+          test "$GOT" = "$WANT" || { echo "served bundle is not the one we built"; exit 1; }
+
+      - name: The page must point at the same build
+        run: |
+          set -euo pipefail
+          BASE="https://mohamedkamalabdelgawad950-sudo.github.io/tawsila-app"
+          curl -sf "$BASE/flutter_bootstrap.js?cb=$RANDOM" | grep -q "main.dart.js?v=${GITHUB_SHA}" || { echo "served bootstrap is not stamped with ${GITHUB_SHA}"; exit 1; }
+          curl -sf "$BASE/index.html?cb=$RANDOM" | grep -q 'tawsilaGoogleMountButton' || { echo "served index.html is missing the Google button hooks"; exit 1; }
+          echo "page and bundle agree on ${GITHUB_SHA}"
