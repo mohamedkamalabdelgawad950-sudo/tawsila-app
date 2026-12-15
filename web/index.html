@@ -53,6 +53,15 @@
       return out;
     }
 
+    // بنسجّل الـservice worker على طول مع تحميل الصفحة، مش بس وقت تفعيل
+    // الإشعارات: هو اللي بيجيب index.html من الشبكة الأول، فالمتصفح مابيفضلش
+    // على نسخة قديمة من الصفحة.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('push_sw.js', { scope: './' }).catch(function () {});
+      });
+    }
+
     window.tawsilaRegisterPush = async function (publicKey) {
       try {
         if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;

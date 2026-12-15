@@ -1,12 +1,66 @@
-// توصيلة — service worker للإشعارات
-// بيستقبل push من السيرفر ويعرض إشعار، ولما المستخدم يدوس عليه بيفتح التطبيق.
+// توصيلة — service worker واحد للموقع كله.
+//
+// شغلتين بس:
+// ١) التنقل بين الصفحات (index.html) بيتجاب من الشبكة الأول دايمًا، والكاش
+//    بيلزم بس لو النت قطع. كده العميل بياخد آخر نسخة من الصفحة على طول،
+//    والصفحة دي بتشاور على main.dart.js?v=<بصمة الكوميت>، فمستحيل تتقابل
+//    مع ملف كود قديم.
+// ٢) إشعارات الويب: بيستقبل push من السيرفر ويعرض إشعار، ولما المستخدم
+//    يدوس عليه بيفتح التطبيق.
+//
+// أي طلب تاني (ملفات الكود، الصور، السوبابيز) مابنلمسوش خالص.
+
+var HTML_CACHE = 'tawsila-html-v1';
 
 self.addEventListener('install', function () {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', function (event) {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    (async function () {
+      try {
+        var keys = await caches.keys();
+        var stale = keys.filter(function (k) {
+          return k.indexOf('tawsila-html-') === 0 && k !== HTML_CACHE;
+        });
+        await Promise.all(
+          stale.map(function (k) {
+            return caches.delete(k);
+          }),
+        );
+      } catch (e) {}
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener('fetch', function (event) {
+  var req = event.request;
+  if (req.method !== 'GET') return;
+  // بس التنقل بين الصفحات. أي حاجة تانية بتكمل على المتصفح زي ما هي.
+  if (req.mode !== 'navigate') return;
+  var key = self.registration.scope;
+  event.respondWith(
+    (async function () {
+      try {
+        var fresh = await fetch(req, { cache: 'no-store' });
+        if (fresh && fresh.ok) {
+          try {
+            var cache = await caches.open(HTML_CACHE);
+            await cache.put(key, fresh.clone());
+          } catch (e) {}
+        }
+        return fresh;
+      } catch (e) {
+        try {
+          var cached = await caches.match(key);
+          if (cached) return cached;
+        } catch (e2) {}
+        throw e;
+      }
+    })(),
+  );
 });
 
 self.addEventListener('push', function (event) {
