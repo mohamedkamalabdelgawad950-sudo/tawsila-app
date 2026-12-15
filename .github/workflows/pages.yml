@@ -47,6 +47,11 @@ jobs:
           set -euo pipefail
           sed -i 's|"mainJsPath":"main.dart.js"|"mainJsPath":"main.dart.js?v='"${GITHUB_SHA}"'"|' build/web/flutter_bootstrap.js
           grep -q "main.dart.js?v=${GITHUB_SHA}" build/web/flutter_bootstrap.js || { echo "bootstrap was not stamped"; exit 1; }
+          # index.html بيشاور على البوت ستراب بنفس البصمة كمان: من غير كده
+          # البوت ستراب نفسه بيتجاب من الكاش عشر دقايق، وبيفضل يشاور على
+          # ملف الكود القديم.
+          sed -i 's|src="flutter_bootstrap.js"|src="flutter_bootstrap.js?v='"${GITHUB_SHA}"'"|' build/web/index.html
+          grep -q "flutter_bootstrap.js?v=${GITHUB_SHA}" build/web/index.html || { echo "index.html was not stamped"; exit 1; }
           printf '%s' "${GITHUB_SHA}" > build/web/build-id.txt
           cat build/web/build-id.txt
 
@@ -61,6 +66,7 @@ jobs:
           grep -q 'tawsilaRegisterPush' build/web/index.html || { echo "index.html is missing the push hook"; exit 1; }
           grep -q 'gsi/client' build/web/index.html || { echo "index.html is missing the Google client loader"; exit 1; }
           grep -q "main.dart.js?v=${GITHUB_SHA}" build/web/flutter_bootstrap.js || { echo "build id missing from the bootstrap"; exit 1; }
+          grep -q "flutter_bootstrap.js?v=${GITHUB_SHA}" build/web/index.html || { echo "index.html does not point at the stamped bootstrap"; exit 1; }
 
       - name: Hash the bundle
         id: hash
@@ -143,4 +149,5 @@ jobs:
           BASE="https://mohamedkamalabdelgawad950-sudo.github.io/tawsila-app"
           curl -sf "$BASE/flutter_bootstrap.js?cb=$RANDOM" | grep -q "main.dart.js?v=${GITHUB_SHA}" || { echo "served bootstrap is not stamped with ${GITHUB_SHA}"; exit 1; }
           curl -sf "$BASE/index.html?cb=$RANDOM" | grep -q 'tawsilaGoogleMountButton' || { echo "served index.html is missing the Google button hooks"; exit 1; }
+          curl -sf "$BASE/index.html?cb=$RANDOM" | grep -q "flutter_bootstrap.js?v=${GITHUB_SHA}" || { echo "served index.html does not point at the stamped bootstrap"; exit 1; }
           echo "page and bundle agree on ${GITHUB_SHA}"
