@@ -12,19 +12,15 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // لو رجع من لينك تأكيد الإيميل أو من جوجل، العنوان فيه توكنات بنعمل بيها
-  // الجلسة قبل أي حاجة.
+  // لينك تأكيد الإيميل بس. الدخول بجوجل بقى من زر جوه شاشة الدخول،
+  // فمفيش أي حاجة بتتحقق من فايربيز وقت التحميل، ومفيش رسالة خطأ
+  // بتظهر للعميل قبل ما يدوس.
   try {
-    final google = await AuthExtra.completeFirebaseGoogleRedirect();
-    if (!google && await AuthExtra.handleRedirect()) {
+    if (await AuthExtra.handleRedirect()) {
       await AuthExtra.finishRedirect();
     }
   } catch (e) {
-    // تحويل جوجل رجع من غير نتيجة: بنقول للعميل بدل ما الشاشة تفضل على
-    // اللودر، وبنسجّل السبب في الكونسول.
-    debugPrint('google redirect failed: $e');
-    AuthExtra.startupError =
-        'الدخول بجوجل مش شغال دلوقتي. جرّب تاني بعد شوية، أو كمّل بالإيميل وكلمة السر.';
+    debugPrint('redirect handling failed: $e');
   }
   // لو الجلسة فايربيز وقربت تنتهي بنجددها قبل ما أي شاشة تقرا منها.
   try {
