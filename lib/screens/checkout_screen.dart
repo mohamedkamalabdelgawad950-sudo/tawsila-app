@@ -500,6 +500,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               'qty': line.qty,
               if (line.variant != null) 'variant': line.variant,
               if (line.addons.isNotEmpty) 'addons': line.addons,
+              if (line.noteLabel.isNotEmpty) 'note': line.noteLabel,
             },
         ],
         lat: _lat,

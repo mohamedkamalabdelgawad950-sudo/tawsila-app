@@ -38,6 +38,13 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _error;
   bool _deepLinkHandled = false;
 
+  /// فلاتر قائمة المتاجر: مفتوح دلوقتي، توصيل مجاني، وترتيب الأسرع.
+  /// الفلاتر بتتطبق على التصفح والبحث الاتنين، وبيفضلوا شغالين لحد ما
+  /// العميل يقفلهم بنفسه.
+  bool _openNowOnly = false;
+  bool _freeDeliveryOnly = false;
+  bool _fastest = false;
+
   /// نتيجة بحث السيرفر: معرّف المتجر -> عدد الأصناف المطابقة جواه،
   /// ومعاها النص اللي النتيجة دي بتاعته عشان منعرضش نتيجة قديمة.
   Map<String, int> _itemHits = const {};
@@ -166,12 +173,121 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<HomeStore> get _filteredStores {
     final q = _normalizeArabic(_search);
-    return _stores.where((s) {
+    final matched = _stores.where((s) {
       final matchSearch = _matchesSearch(s, q);
       final matchCat =
           _selectedCategory == null || s.category == _selectedCategory;
       return matchSearch && matchCat;
     }).toList();
+    return _applyFilters(matched);
+  }
+
+  /// الفلاتر على أي قائمة متاجر بتتعرض، في التصفح أو في البحث.
+  List<HomeStore> _applyFilters(List<HomeStore> stores) => filterStores(
+        stores,
+        openNowOnly: _openNowOnly,
+        freeDeliveryOnly: _freeDeliveryOnly,
+        fastest: _fastest,
+        minutesOfDay: minutesOfDayNow(),
+      );
+
+  bool get _hasFilters => _openNowOnly || _freeDeliveryOnly || _fastest;
+
+  void _clearFilters() {
+    setState(() {
+      _openNowOnly = false;
+      _freeDeliveryOnly = false;
+      _fastest = false;
+    });
+  }
+
+  /// «الأسرع» بيظهر بس لما يكون فيه متجر واحد على الأقل محدد وقت توصيله،
+  /// عشان ميبقاش فيه زرار مش بيعمل حاجة.
+  bool get _canSortFastest => _stores.any((s) => s.hasDeliveryTime);
+
+  Widget _filterBar() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(
+          AppSpace.page, 0, AppSpace.page, AppSpace.x2),
+      child: Row(
+        children: [
+          _filterChip(
+            label: 'مفتوح دلوقتي',
+            selected: _openNowOnly,
+            onTap: () => setState(() => _openNowOnly = !_openNowOnly),
+          ),
+          const SizedBox(width: AppSpace.x2),
+          _filterChip(
+            label: 'توصيل مجاني',
+            selected: _freeDeliveryOnly,
+            onTap: () => setState(() => _freeDeliveryOnly = !_freeDeliveryOnly),
+          ),
+          if (_canSortFastest) ...[
+            const SizedBox(width: AppSpace.x2),
+            _filterChip(
+              label: 'الأسرع',
+              selected: _fastest,
+              onTap: () => setState(() => _fastest = !_fastest),
+            ),
+          ],
+          if (_hasFilters) ...[
+            const SizedBox(width: AppSpace.x1),
+            TextButton(
+              onPressed: _clearFilters,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primaryInk,
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.x2),
+              ),
+              child: const Text('امسح الفلاتر'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _filterChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return FilterChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      backgroundColor: AppColors.surface,
+      selectedColor: AppColors.primarySoft,
+      side: BorderSide(color: selected ? AppColors.primary : AppColors.line),
+      labelStyle: TextStyle(
+        fontSize: 13,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        // نفس قاعدة التباين: البرتقالي الغامق هو اللي يتقرأ على الفاتح.
+        color: selected ? AppColors.primaryInk : AppColors.text,
+      ),
+      shape: const StadiumBorder(),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
+
+  /// رسالة موحّدة لما الفلاتر تخلي القائمة فاضية.
+  Widget _noFilterResults(String message) {
+    return ListView(
+      children: [
+        const SizedBox(height: 100),
+        Center(child: Text(message)),
+        const SizedBox(height: AppSpace.x2),
+        Center(
+          child: TextButton(
+            onPressed: _clearFilters,
+            child: const Text('امسح الفلاتر'),
+          ),
+        ),
+      ],
+    );
   }
 
   void _openStore(HomeStore store) {
@@ -275,6 +391,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _selectedCategory = key.isEmpty ? null : key;
               }),
             ),
+            _filterBar(),
             const Divider(height: 1),
             Expanded(child: _buildBody()),
           ],
@@ -470,6 +587,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           );
         }
+        if (_hasFilters) return _noFilterResults('مفيش نتائج مطابقة للفلاتر');
         return ListView(
           children: const [
             SizedBox(height: 120),
@@ -490,6 +608,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_selectedCategory != null) {
       final stores = _filteredStores;
       if (stores.isEmpty) {
+        if (_hasFilters) return _noFilterResults('مفيش متاجر مطابقة للفلاتر');
         return ListView(
           children: const [
             SizedBox(height: 120),
@@ -507,17 +626,26 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
+    final visible = _applyFilters(_stores);
+    if (visible.isEmpty && _hasFilters) {
+      return _noFilterResults('مفيش متاجر مطابقة للفلاتر');
+    }
+
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        ListenableBuilder(
-          listenable: HomeHighlights.instance,
-          builder: (context, _) => _highlights(),
-        ),
+        // «اطلب تاني» و«اللي بتطلبه كتير» مش داخلين في الفلترة، فبينخفوا
+        // لما يكون فيه فلتر شغال عشان ميعرضوش متجر العميل شايله.
+        if (!_hasFilters)
+          ListenableBuilder(
+            listenable: HomeHighlights.instance,
+            builder: (context, _) => _highlights(),
+          ),
         // الأقسام اللي فيها متاجر بس. القسم الفاضي مكانه شريط التصنيفات
         // فوق، مش كارتين فاضيين في وسط الرئيسية.
         for (final cat in kCategories)
-          if (_stores.any((s) => s.category == cat.key)) _buildSection(cat),
+          if (visible.any((s) => s.category == cat.key))
+            _buildSection(cat, visible),
       ],
     );
   }
@@ -676,8 +804,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildSection(HomeCategory cat) {
-    final stores = _stores.where((s) => s.category == cat.key).toList();
+  Widget _buildSection(HomeCategory cat, List<HomeStore> visible) {
+    final stores = visible.where((s) => s.category == cat.key).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

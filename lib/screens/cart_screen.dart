@@ -56,7 +56,7 @@ class CartScreen extends StatelessWidget {
                 child: ListView(
                   padding: const EdgeInsets.all(AppSpace.page),
                   children: [
-                    _storeCard(cart),
+                    _storeCard(context, cart),
                     const SizedBox(height: 12),
                     _totalsCard(cart),
                   ],
@@ -84,7 +84,7 @@ class CartScreen extends StatelessWidget {
     ));
   }
 
-  Widget _storeCard(Cart cart) {
+  Widget _storeCard(BuildContext context, Cart cart) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -109,13 +109,13 @@ class CartScreen extends StatelessWidget {
             ],
           ),
           const Divider(height: 20, color: AppColors.line),
-          for (final line in cart.lines) _line(line),
+          for (final line in cart.lines) _line(context, line),
         ],
       ),
     );
   }
 
-  Widget _line(CartLine line) {
+  Widget _line(BuildContext context, CartLine line) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -140,6 +140,7 @@ class CartScreen extends StatelessWidget {
                   '${money(line.price)} × ${line.qty} = ${money(line.total)} ج.م',
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
+                _noteLine(context, line),
               ],
             ),
           ),
@@ -152,6 +153,86 @@ class CartScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// ملاحظة السطر: بتتعرض لو موجودة، وبتتعدل من هنا قبل الطلب.
+  Widget _noteLine(BuildContext context, CartLine line) {
+    final note = line.noteLabel;
+    return InkWell(
+      onTap: () => _editNote(context, line),
+      borderRadius: BorderRadius.circular(AppRadius.inner),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 2),
+        child: Row(
+          children: [
+            Icon(note.isEmpty ? Icons.add_comment_outlined : Icons.edit_note,
+                size: 15, color: AppColors.primaryInk),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                note.isEmpty ? 'أضف ملاحظة (من غير بصل مثلًا)' : note,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: AppColors.primaryInk,
+                  fontWeight:
+                      note.isEmpty ? FontWeight.w400 : FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// نافذة كتابة الملاحظة. السيرفر بيقصّها على ١٢٠ حرف، فبنحدها هنا كمان
+  /// عشان العميل يشوف الحد قبل ما يكتب لا بعده.
+  Future<void> _editNote(BuildContext context, CartLine line) async {
+    final controller = TextEditingController(text: line.noteLabel);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ملاحظة على الصنف'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('بتوصل للمتجر مع الطلب: ${line.name}',
+                style: AppText.caption),
+            const SizedBox(height: 8),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              maxLength: 120,
+              maxLines: 2,
+              minLines: 1,
+              textInputAction: TextInputAction.done,
+              decoration: const InputDecoration(
+                hintText: 'من غير بصل، شطة زيادة…',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, ''),
+            child: const Text('امسح الملاحظة'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, null),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (result == null) return;
+    Cart.instance.setNote(line.key, result);
   }
 
   Widget _stepper(CartLine line) {

@@ -16,6 +16,10 @@ class CartLine {
   /// الإضافات اللي اختارها (أسماء بس، زي ما السيرفر مستنيها).
   final List<String> addons;
 
+  /// ملاحظة العميل على السطر ده، زي «من غير بصل». السيرفر بيقصّها على
+  /// ١٢٠ حرف وبيوصلها للمتجر مع الصنف.
+  String? note;
+
   CartLine({
     this.id = '',
     required this.name,
@@ -23,10 +27,12 @@ class CartLine {
     this.qty = 1,
     this.variant,
     this.addons = const [],
+    this.note,
   });
 
   /// مفتاح السطر: نفس الصنف بنفس الحجم ونفس الإضافات = نفس السطر.
-  String get key => '$id|$name|${variant ?? ''}|${addons.join(',')}';
+  String get key =>
+      '$id|$name|${variant ?? ''}|${addons.join(',')}|${note ?? ''}';
 
   /// اللي بيتعرض تحت اسم الصنف في السلة والطلبات.
   String get optionsLabel {
@@ -37,6 +43,9 @@ class CartLine {
     return parts.join(' + ');
   }
 
+  /// الملاحظة جاهزة للعرض، فاضية لو مفيش.
+  String get noteLabel => (note ?? '').trim();
+
   double get total => price * qty;
 
   Map<String, dynamic> toJson() => {
@@ -46,6 +55,7 @@ class CartLine {
         'qty': qty,
         if (variant != null) 'variant': variant,
         if (addons.isNotEmpty) 'addons': addons,
+        if (noteLabel.isNotEmpty) 'note': noteLabel,
       };
 }
 
@@ -92,8 +102,10 @@ class Cart extends ChangeNotifier {
       {String id = '',
       int qty = 1,
       String? variant,
-      List<String> addons = const []}) {
-    final key = '$id|$name|${variant ?? ''}|${addons.join(',')}';
+      List<String> addons = const [],
+      String? note}) {
+    final cleanNote = (note ?? '').trim();
+    final key = '$id|$name|${variant ?? ''}|${addons.join(',')}|$cleanNote';
     final i = _lines.indexWhere((l) => l.key == key);
     if (i >= 0) {
       _lines[i].qty += qty;
@@ -105,6 +117,7 @@ class Cart extends ChangeNotifier {
         qty: qty,
         variant: variant,
         addons: List<String>.unmodifiable(addons),
+        note: cleanNote.isEmpty ? null : cleanNote,
       ));
     }
     _persist();
@@ -121,6 +134,17 @@ class Cart extends ChangeNotifier {
     } else {
       _lines[i].qty = qty;
     }
+    _persist();
+    notifyListeners();
+  }
+
+  /// بيغيّر ملاحظة سطر في السلة. فاضي أو null = بيشيلها.
+  void setNote(String keyOrName, String? note) {
+    final i = _lines.indexWhere(
+        (l) => l.key == keyOrName || l.name == keyOrName);
+    if (i < 0) return;
+    final clean = (note ?? '').trim();
+    _lines[i].note = clean.isEmpty ? null : clean;
     _persist();
     notifyListeners();
   }
@@ -176,6 +200,10 @@ class Cart extends ChangeNotifier {
                 for (final a in (item['addons'] as List? ?? const []))
                   if (a is String && a.isNotEmpty) a,
               ],
+              note: item['note'] is String &&
+                      (item['note'] as String).trim().isNotEmpty
+                  ? (item['note'] as String).trim()
+                  : null,
             ),
       ];
       if (lines.isEmpty) return;

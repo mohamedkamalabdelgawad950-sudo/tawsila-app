@@ -8,12 +8,16 @@ class OrderItem {
   final String? variant;
   final List<String> addons;
 
+  /// ملاحظة العميل على الصنف وقت الطلب، زي «من غير بصل».
+  final String? note;
+
   const OrderItem({
     required this.name,
     this.price = 0,
     this.qty = 1,
     this.variant,
     this.addons = const [],
+    this.note,
   });
 
   /// اللي بيتعرض تحت اسم الصنف في شاشة الطلب.
@@ -25,12 +29,18 @@ class OrderItem {
     return parts.join(' + ');
   }
 
+  /// الملاحظة جاهزة للعرض، فاضية لو مفيش.
+  String get noteLabel => (note ?? '').trim();
+
   factory OrderItem.fromRow(Map<String, dynamic> row) => OrderItem(
         name: '${row['name'] ?? ''}',
         price: (row['price'] as num?)?.toDouble() ?? 0,
         qty: (row['qty'] as num?)?.toInt() ?? 1,
         variant: row['variant'] is String && (row['variant'] as String).isNotEmpty
             ? row['variant'] as String
+            : null,
+        note: row['note'] is String && (row['note'] as String).trim().isNotEmpty
+            ? (row['note'] as String).trim()
             : null,
         // السيرفر بيخزن الإضافات كـ{name, price}، والتطبيق بيبعت الأسماء بس.
         // بنقرا الشكلين عشان الطلبات القديمة والجديدة تشتغل.
