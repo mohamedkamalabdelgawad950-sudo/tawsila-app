@@ -1,13 +1,58 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../models/cart.dart';
+import '../models/menu_item.dart';
+import '../upsell.dart';
 import 'checkout_screen.dart';
 import '../theme.dart';
 
-class CartScreen extends StatelessWidget {
+class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
 
+  @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
   static const Color _orange = Color(0xFFFF6B00);
+
+  /// منيو المتجر اللي السلة منه، بنستخدمه للاقتراحات بس.
+  List<MenuItem> _menu = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMenu();
+  }
+
+  /// بنجيب المنيو مرة واحدة لما السلة تتفتح. لو فشل الطلب، مفيش اقتراحات
+  /// وخلاص: الاقتراح حاجة زيادة، مش شرط لإتمام الطلب.
+  Future<void> _loadMenu() async {
+    final storeId = Cart.instance.storeId;
+    if (storeId == null || storeId.isEmpty) return;
+    try {
+      final rows = await Api.instance.fetchMenu(storeId);
+      if (!mounted) return;
+      setState(() {
+        _menu = [for (final row in rows) MenuItem.fromRow(row)];
+      });
+    } catch (_) {
+      // مش مشكلة، بنكمل من غير اقتراحات.
+    }
+  }
+
+  /// الاقتراحات حسب اللي في السلة دلوقتي، فلو العميل شال حاجة بترجع تاني.
+  List<MenuItem> _upsells(Cart cart) {
+    if (_menu.isEmpty) return const <MenuItem>[];
+    return pickUpsells(
+      _menu,
+      cartIds: {
+        for (final line in cart.lines)
+          if (line.id.isNotEmpty) line.id,
+      },
+      cartNames: {for (final line in cart.lines) line.name.trim()},
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +102,10 @@ class CartScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(AppSpace.page),
                   children: [
                     _storeCard(context, cart),
+                    if (_upsells(cart).isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _upsellCard(context, _upsells(cart)),
+                    ],
                     const SizedBox(height: 12),
                     _totalsCard(cart),
                   ],
@@ -259,6 +308,98 @@ class CartScreen extends StatelessWidget {
             onPressed: () =>
                 Cart.instance.setQty(line.key, line.qty + 1),
             icon: const Icon(Icons.add, size: 16, color: AppColors.primaryInk),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// «اشتري كمان»: أصناف من نفس المتجر، ضغطة واحدة وبتتحط في السلة.
+  Widget _upsellCard(BuildContext context, List<MenuItem> items) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: AppElevation.cardBorder,
+        boxShadow: AppElevation.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.add_shopping_cart,
+                  size: 18, color: AppColors.primaryInk),
+              const SizedBox(width: 8),
+              const Text('اشتري كمان',
+                  style:
+                      TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+              const Spacer(),
+              Text(
+                'من ${Cart.instance.storeName}',
+                style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final item in items) ...[
+                  _upsellChip(item),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _upsellChip(MenuItem item) {
+    return Container(
+      width: 152,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7F1),
+        borderRadius: BorderRadius.circular(AppRadius.inner),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Text(
+                '${money(item.price)} ج.م',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              const Spacer(),
+              SizedBox(
+                height: 28,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => Cart.instance
+                      .add(item.name, item.price, id: item.id),
+                  child: const Text('إضافة',
+                      style: TextStyle(fontSize: 12)),
+                ),
+              ),
+            ],
           ),
         ],
       ),
