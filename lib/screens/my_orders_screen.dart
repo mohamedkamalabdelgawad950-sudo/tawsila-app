@@ -5,6 +5,7 @@ import '../maps.dart';
 import '../models/order_item.dart';
 import '../models/rated_orders.dart';
 import '../theme.dart';
+import 'order_chat_screen.dart';
 import 'widgets/rate_store_dialog.dart';
 import 'widgets/reorder_button.dart';
 
@@ -428,6 +429,24 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
     );
   }
 
+  /// الطلب ليه مندوب ولسه شغال (أو اتسلّم): المحادثة مفتوحة.
+  bool get _canChat {
+    if ('${_order['driver_id'] ?? ''}'.isEmpty) return false;
+    return const ['new', 'prep', 'way', 'done'].contains(_status);
+  }
+
+  void _openChat() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OrderChatScreen(
+          orderId: '${_order['id'] ?? ''}',
+          orderNumber: '${_order['order_number'] ?? ''}',
+        ),
+      ),
+    );
+  }
+
   /// الطلب متسلّم وفيه مندوب، والعميل لسه مقيّمهوش.
   bool get _canRateDriver {
     if (_status != 'done') return false;
@@ -625,6 +644,12 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
               style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade600),
               icon: const Icon(Icons.close),
               label: const Text('إلغاء الطلب'),
+            ),
+          if (_canChat)
+            OutlinedButton.icon(
+              onPressed: _openChat,
+              icon: const Icon(Icons.chat_bubble_outline),
+              label: const Text('محادثة المندوب'),
             ),
           if (_status == 'done')
             FilledButton.icon(

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_google.dart';
+import 'models/order_chat.dart';
 import 'models/rated_orders.dart';
 
 /// خطأ جاي من السيرفر أو من الشبكة، مع رسالة عربية جاهزة للعرض.
@@ -825,6 +826,20 @@ class Api {
       rethrow;
     }
     await RatedOrders.drivers.add(orderId);
+  }
+
+  /// محادثة الطلب بين العميل والمندوب. السيرفر بيرجّع رسايل الطلب بس
+  /// لطرفيه، ومن غير أي رقم تليفون.
+  Future<OrderChat> orderChat(String orderId) async {
+    final data = await _send('POST', '/rest/v1/rpc/order_messages_list',
+        body: {'p_order_id': orderId}, auth: true);
+    return OrderChat.fromPayload(data);
+  }
+
+  /// إرسال رسالة في محادثة الطلب.
+  Future<void> sendOrderMessage(String orderId, String body) async {
+    await _send('POST', '/rest/v1/rpc/send_order_message',
+        body: {'p_order_id': orderId, 'p_body': body}, auth: true);
   }
 
   static const String _ordersSelect =
