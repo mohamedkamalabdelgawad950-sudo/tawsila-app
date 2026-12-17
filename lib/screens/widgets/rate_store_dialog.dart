@@ -9,6 +9,8 @@ Future<int?> showRateStoreDialog(
   required String storeName,
   required String orderNumber,
   required Future<void> Function(int stars, String? comment) onSubmit,
+  String? title,
+  String? subtitle,
 }) {
   return showDialog<int>(
     context: context,
@@ -17,6 +19,8 @@ Future<int?> showRateStoreDialog(
       storeName: storeName,
       orderNumber: orderNumber,
       onSubmit: onSubmit,
+      title: title,
+      subtitle: subtitle,
     ),
   );
 }
@@ -25,11 +29,15 @@ class _RateDialog extends StatefulWidget {
   final String storeName;
   final String orderNumber;
   final Future<void> Function(int stars, String? comment) onSubmit;
+  final String? title;
+  final String? subtitle;
 
   const _RateDialog({
     required this.storeName,
     required this.orderNumber,
     required this.onSubmit,
+    this.title,
+    this.subtitle,
   });
 
   @override
@@ -76,12 +84,13 @@ class _RateDialogState extends State<_RateDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('إيه رأيك في ${widget.storeName}؟'),
+      title: Text(widget.title ?? 'إيه رأيك في ${widget.storeName}؟'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'طلب #${widget.orderNumber} وصل. قيّم تجربتك عشان تساعد الناس.',
+            widget.subtitle ??
+                'طلب #${widget.orderNumber} وصل. قيّم تجربتك عشان تساعد الناس.',
             style: const TextStyle(fontSize: 13, color: Colors.black54),
           ),
           const SizedBox(height: 12),
