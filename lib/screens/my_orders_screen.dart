@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../maps.dart';
+import '../models/driver_track.dart';
 import '../models/order_item.dart';
 import '../models/rated_orders.dart';
 import '../theme.dart';
@@ -303,6 +306,8 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
   late Map<String, dynamic> _order = widget.order;
   bool _busy = false;
 
+  Timer? _trackTimer;
+
   @override
   void initState() {
     super.initState();
@@ -310,6 +315,16 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
     RatedOrders.drivers.ensureLoaded().then((_) {
       if (mounted) setState(() {});
     });
+    // وهو في الطريق بس، بنسأل عن مكانه كل شوية من غير ما نزعّج العميل.
+    _trackTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (_status == 'way') _refresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    _trackTimer?.cancel();
+    super.dispose();
   }
 
   String get _status => '${_order['status'] ?? ''}';
@@ -485,6 +500,10 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (DriverTrack.fromOrder(_order) != null) ...[
+            _DriverTrackCard(track: DriverTrack.fromOrder(_order)!),
+            const SizedBox(height: AppSpace.cardGap),
+          ],
           Container(
             padding: const EdgeInsets.all(AppSpace.x4),
             decoration: BoxDecoration(
@@ -809,6 +828,59 @@ class _AddressCard extends StatelessWidget {
               icon: const Icon(Icons.map_outlined, size: 18),
               label: const Text('افتح في خرائط جوجل'),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// كارت «المندوب فين» في شاشة تتبع الطلب.
+class _DriverTrackCard extends StatelessWidget {
+  final DriverTrack track;
+
+  const _DriverTrackCard({required this.track});
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final fresh = track.isFreshAt(now);
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.x4),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: AppElevation.cardBorder,
+        boxShadow: AppElevation.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.delivery_dining, color: AppColors.primaryInk),
+              const SizedBox(width: AppSpace.x2),
+              Expanded(
+                child: Text('المندوب في الطريق',
+                    style: AppText.sectionTitle.copyWith(fontSize: 16)),
+              ),
+              if (track.distanceLabelText != null)
+                Text(track.distanceLabelText!,
+                    style: AppText.price.copyWith(color: AppColors.primaryInk)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            fresh
+                ? 'مكانه اتحدّث ${track.ageLabel(now)}'
+                : 'آخر مكان معروف ${track.ageLabel(now)}، مش لحظي',
+            style: AppText.caption,
+          ),
+          const SizedBox(height: AppSpace.x2),
+          OutlinedButton.icon(
+            onPressed: () => openInMaps(lat: track.lat, lng: track.lng),
+            icon: const Icon(Icons.map_outlined, size: 18),
+            label: const Text('شوف مكانه على الخريطة'),
           ),
         ],
       ),
