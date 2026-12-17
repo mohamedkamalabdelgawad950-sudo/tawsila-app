@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../data/home_mock_data.dart';
+import '../location.dart';
 import '../models/cart.dart';
 import '../models/favorites.dart';
 import '../models/home_highlights.dart';
@@ -44,6 +45,13 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _openNowOnly = false;
   bool _freeDeliveryOnly = false;
   bool _fastest = false;
+
+  /// «الأقرب ليّا»: بنسأل الجهاز عن مكانه مرة واحدة، وبعدها بنرتب المتاجر
+  /// بالمسافة. من غير إذن الموقع الفلتر مابيتفعّلش، وبنقول السبب.
+  bool _nearest = false;
+  bool _locating = false;
+  double? _myLat;
+  double? _myLng;
 
   /// نتيجة بحث السيرفر: معرّف المتجر -> عدد الأصناف المطابقة جواه،
   /// ومعاها النص اللي النتيجة دي بتاعته عشان منعرضش نتيجة قديمة.
@@ -188,17 +196,63 @@ class _HomeScreenState extends State<HomeScreen> {
         openNowOnly: _openNowOnly,
         freeDeliveryOnly: _freeDeliveryOnly,
         fastest: _fastest,
+        nearest: _nearest,
+        nearLat: _myLat,
+        nearLng: _myLng,
         minutesOfDay: minutesOfDayNow(),
       );
 
-  bool get _hasFilters => _openNowOnly || _freeDeliveryOnly || _fastest;
+  bool get _hasFilters =>
+      _openNowOnly || _freeDeliveryOnly || _fastest || _nearest;
 
   void _clearFilters() {
     setState(() {
       _openNowOnly = false;
       _freeDeliveryOnly = false;
       _fastest = false;
+      _nearest = false;
     });
+  }
+
+  /// تشغيل/قفل «الأقرب». أول مرة بنسأل عن الموقع، ولو اتقفل مابنرجعش نسأل.
+  Future<void> _toggleNearest() async {
+    if (_nearest) {
+      setState(() => _nearest = false);
+      return;
+    }
+    if (_myLat != null && _myLng != null) {
+      setState(() => _nearest = true);
+      return;
+    }
+    setState(() => _locating = true);
+    final res = await locateDevice();
+    if (!mounted) return;
+    setState(() => _locating = false);
+    final pos = res.position;
+    if (pos == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_locFailText(res.fail))),
+      );
+      return;
+    }
+    setState(() {
+      _myLat = pos.latitude;
+      _myLng = pos.longitude;
+      _nearest = true;
+    });
+  }
+
+  String _locFailText(LocFail? fail) {
+    switch (fail) {
+      case LocFail.serviceOff:
+        return 'خدمة الموقع مقفولة في تليفونك. شغّلها وجرب تاني.';
+      case LocFail.denied:
+        return 'محتاجين إذن الموقع عشان نعرض أقرب المتاجر.';
+      case LocFail.deniedForever:
+        return 'إذن الموقع مرفوض من إعدادات المتصفح. افتحه من إعدادات الموقع وجرب تاني.';
+      default:
+        return 'مش عارفين نحدد مكانك دلوقتي. جرب تاني.';
+    }
   }
 
   /// «الأسرع» بيظهر بس لما يكون فيه متجر واحد على الأقل محدد وقت توصيله،
@@ -222,6 +276,13 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'توصيل مجاني',
             selected: _freeDeliveryOnly,
             onTap: () => setState(() => _freeDeliveryOnly = !_freeDeliveryOnly),
+          ),
+          const SizedBox(width: AppSpace.x2),
+          _filterChip(
+            label: 'الأقرب ليّا',
+            selected: _nearest,
+            busy: _locating,
+            onTap: _toggleNearest,
           ),
           if (_canSortFastest) ...[
             const SizedBox(width: AppSpace.x2),
@@ -252,8 +313,16 @@ class _HomeScreenState extends State<HomeScreen> {
     required String label,
     required bool selected,
     required VoidCallback onTap,
+    bool busy = false,
   }) {
     return FilterChip(
+      avatar: busy
+          ? const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : null,
       label: Text(label),
       selected: selected,
       onSelected: (_) => onTap(),
@@ -629,6 +698,23 @@ class _HomeScreenState extends State<HomeScreen> {
     final visible = _applyFilters(_stores);
     if (visible.isEmpty && _hasFilters) {
       return _noFilterResults('مفيش متاجر مطابقة للفلاتر');
+    }
+
+    // «الأقرب ليّا» بيعرض قائمة واحدة مرتبة بالمسافة بدل الأقسام، لأن
+    // الترتيب بالمسافة جوه كل قسم مش بيرتب المتاجر قدام العميل.
+    if (_nearest && _myLat != null && _myLng != null) {
+      return ListView.builder(
+        padding: const EdgeInsets.all(AppSpace.page),
+        itemCount: visible.length,
+        itemBuilder: (_, i) {
+          final s = visible[i];
+          return StoreCardLarge(
+            store: s,
+            distanceKm: s.distanceKm,
+            onTap: () => _openStore(s),
+          );
+        },
+      );
     }
 
     return ListView(

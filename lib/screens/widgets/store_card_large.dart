@@ -6,10 +6,14 @@ class StoreCardLarge extends StatelessWidget {
   final HomeStore store;
   final VoidCallback onTap;
 
+  /// المسافة من العميل، بتتعرض بس في وضع «الأقرب ليّا».
+  final double? distanceKm;
+
   const StoreCardLarge({
     super.key,
     required this.store,
     required this.onTap,
+    this.distanceKm,
   });
 
   @override
@@ -89,6 +93,17 @@ class StoreCardLarge extends StatelessWidget {
                                 size: 14, color: AppColors.textMuted),
                             const SizedBox(width: 2),
                             Text(store.deliveryTime, style: AppText.caption),
+                          ],
+                          if (distanceKm != null) ...[
+                            const SizedBox(width: AppSpace.x3),
+                            const Icon(Icons.near_me,
+                                size: 14, color: AppColors.primaryInk),
+                            const SizedBox(width: 2),
+                            Text(
+                              distanceLabel(distanceKm!),
+                              style: AppText.captionStrong
+                                  .copyWith(color: AppColors.primaryInk),
+                            ),
                           ],
                         ],
                       ),
