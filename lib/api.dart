@@ -845,7 +845,8 @@ class Api {
   static const String _ordersSelect =
       'id,order_number,store_id,store_name,total,delivery_fee,'
       'status,created_at,taken_at,items,address,customer_lat,customer_lng,'
-      'driver_id,order_events(status,happened_at)';
+      'driver_id,driver_lat,driver_lng,driver_seen_at,'
+      'order_events(status,happened_at)';
 
   /// طلبات العميل من الأحدث للأقدم، ومعاها خطوات كل طلب.
   ///
