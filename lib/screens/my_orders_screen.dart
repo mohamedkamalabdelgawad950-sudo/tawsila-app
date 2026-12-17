@@ -514,9 +514,31 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                          '${item.name}${item.optionsLabel.isEmpty ? '' : ' (${item.optionsLabel})'} ×${item.qty}',
-                          style: AppText.body),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                              '${item.name}${item.optionsLabel.isEmpty ? '' : ' (${item.optionsLabel})'} ×${item.qty}',
+                              style: AppText.body),
+                          if (item.noteLabel.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.edit_note,
+                                      size: 14, color: AppColors.primaryInk),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(item.noteLabel,
+                                        style: AppText.caption.copyWith(
+                                            color: AppColors.primaryInk)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                     Text('${money(item.price * item.qty)} ج.م',
                         style: AppText.price.copyWith(fontSize: 14)),

@@ -498,7 +498,9 @@ class Api {
   Future<List<Map<String, dynamic>>> fetchStores() async {
     final rows = await _send('GET', '/rest/v1/stores', query: {
       'select':
-          'id,name,category,emoji,delivery_fee,rating,delivery_min_minutes,delivery_max_minutes,latitude,longitude',
+          'id,name,category,emoji,delivery_fee,rating,delivery_min_minutes,'
+          'delivery_max_minutes,latitude,longitude,open_time,close_time,'
+          'auto_hours',
       'active': 'eq.true',
       'order': 'name.asc',
     }) as List;

@@ -14,6 +14,14 @@ class HomeStore {
   final double? longitude;
   final IconData icon;
 
+  /// مواعيد العمل زي ما هي في الداتابيز: "09:00:00"، أو null لو مش متحددة.
+  final String? openTime;
+  final String? closeTime;
+
+  /// لما تكون شغالة، المواعيد هي اللي بتحدد المتجر مفتوح ولا لأ.
+  /// لما تكون مقفولة، المتجر مفتوح طول ما هو ظاهر في التطبيق.
+  final bool autoHours;
+
   const HomeStore({
     required this.id,
     required this.name,
@@ -26,6 +34,9 @@ class HomeStore {
     this.deliveryMaxMinutes,
     this.latitude,
     this.longitude,
+    this.openTime,
+    this.closeTime,
+    this.autoHours = false,
   });
 
   /// وقت التوصيل زي ما هو في الداتابيز، وفاضي لو مش متحدد.
@@ -49,6 +60,9 @@ class HomeStore {
       deliveryMaxMinutes: (row['delivery_max_minutes'] as num?)?.toInt(),
       latitude: (row['latitude'] as num?)?.toDouble(),
       longitude: (row['longitude'] as num?)?.toDouble(),
+      openTime: row['open_time'] is String ? row['open_time'] as String : null,
+      closeTime: row['close_time'] is String ? row['close_time'] as String : null,
+      autoHours: row['auto_hours'] == true,
       icon: iconForCategory(category),
     );
   }
@@ -66,6 +80,9 @@ class HomeStore {
         'delivery_max_minutes': deliveryMaxMinutes,
         'latitude': latitude,
         'longitude': longitude,
+        'open_time': openTime,
+        'close_time': closeTime,
+        'auto_hours': autoHours,
       };
 
   /// التقييم بيتعرض بس لما يكون فيه تقييمات حقيقية؛ غير كده بنكتب "جديد"
@@ -74,6 +91,19 @@ class HomeStore {
 
   /// المتجر عنده موقع محدد؟ لو لأ، التوصيل بيرجع لرسوم المتجر الثابتة.
   bool get hasLocation => latitude != null && longitude != null;
+
+  /// المتجر بيستقبل طلبات في الدقيقة دي من اليوم؟
+  ///
+  /// نفس شرط place_order: المواعيد بتتحكم بس لما auto_hours شغال، وغير
+  /// كده المتجر مفتوح طول ما هو ظاهر.
+  bool isOpenAt(int minutesOfDay) =>
+      !autoHours || storeHoursOpen(openTime, closeTime, minutesOfDay);
+
+  /// عنده وقت توصيل متحدد؟ اللي مالوش وقت مينفعش يتحسب في ترتيب «الأسرع».
+  bool get hasDeliveryTime => deliveryMaxMinutes != null;
+
+  /// مفتاح ترتيب «الأسرع»: أقل وقت توصيل الأول، واللي مالوش وقت في الآخر.
+  int get deliverySortKey => deliveryMaxMinutes ?? (1 << 20);
 
   String get ratingText {
     final s = rating.toStringAsFixed(1);
@@ -112,4 +142,62 @@ class HomeCategory {
     required this.label,
     required this.icon,
   });
+}
+
+/// قاعدة مواعيد المتجر، منقولة حرف بحرف من الدالة اللي على السيرفر
+/// (public.store_in_hours) عشان الفلتر مايعرضش متجر مفتوح والسيرفر يرفض
+/// الطلب بعدها:
+/// - مفيش مواعيد: مفتوح.
+/// - نفس وقت الفتح والقفل: مفتوح ٢٤ ساعة.
+/// - الفترة اللي بتعدّي نص الليل (٢٢:٠٠ → ٠٢:٠٠) مدعومة.
+/// - وقت القفل نفسه مش داخل الفترة.
+bool storeHoursOpen(String? openTime, String? closeTime, int minutesOfDay) {
+  final open = minutesOfDayOf(openTime);
+  final close = minutesOfDayOf(closeTime);
+  if (open == null || close == null) return true;
+  if (open == close) return true;
+  if (open < close) return minutesOfDay >= open && minutesOfDay < close;
+  return minutesOfDay >= open || minutesOfDay < close;
+}
+
+/// "09:30:00" -> 570. بيرجّع null لو النص مش وقت صالح.
+int? minutesOfDayOf(String? value) {
+  if (value == null) return null;
+  final parts = value.trim().split(':');
+  if (parts.length < 2) return null;
+  final h = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  if (h == null || m == null) return null;
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+/// دقايق اليوم دلوقتي بساعة الجهاز. المتجر والسيرفر بيتكلموا بتوقيت
+/// القاهرة، والعميل هنا في مصر فساعة موبايله هي هي.
+int minutesOfDayNow() {
+  final now = DateTime.now();
+  return now.hour * 60 + now.minute;
+}
+
+/// فلاتر قائمة المتاجر: مفتوح دلوقتي، توصيل مجاني، والأسرع.
+/// دالة نضيفة من غير واجهة عشان تتختبر لوحدها.
+List<HomeStore> filterStores(
+  List<HomeStore> stores, {
+  bool openNowOnly = false,
+  bool freeDeliveryOnly = false,
+  bool fastest = false,
+  required int minutesOfDay,
+}) {
+  final out = stores.where((s) {
+    if (openNowOnly && !s.isOpenAt(minutesOfDay)) return false;
+    if (freeDeliveryOnly && s.deliveryFee > 0) return false;
+    return true;
+  }).toList();
+  if (!fastest) return out;
+  out.sort((a, b) {
+    final byTime = a.deliverySortKey.compareTo(b.deliverySortKey);
+    if (byTime != 0) return byTime;
+    return a.name.compareTo(b.name);
+  });
+  return out;
 }
