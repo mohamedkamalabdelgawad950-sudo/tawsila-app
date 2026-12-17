@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_google.dart';
+import 'first_order.dart';
 import 'models/order_chat.dart';
 import 'models/rated_orders.dart';
 
@@ -691,6 +692,45 @@ class Api {
     throw ApiException('رد غير متوقع من السيرفر', code: 'bad_response');
   }
 
+  /// عرض أول طلب: السيرفر بيقول هل العميل لسه مستحق، وبيرجّع النص الجاهز
+  /// اللي بيتعرض زي ما هو. مفيش نص عربي متكتب في التطبيق.
+  Future<FirstOrderOffer> firstOrderOffer() async {
+    final data = await _send('POST', '/rest/v1/rpc/first_order_offer',
+        auth: true);
+    if (data is Map) {
+      return FirstOrderOffer.fromJson(Map<String, dynamic>.from(data));
+    }
+    if (data is List && data.isNotEmpty && data.first is Map) {
+      return FirstOrderOffer.fromJson(
+          Map<String, dynamic>.from(data.first as Map));
+    }
+    return FirstOrderOffer.none;
+  }
+
+  /// تسعير السلة على السيرفر بالعرض (من غير كوبون). بيرجّع الخصم والإجمالي
+  /// النهائي، والإجمالي ده هو اللي بيتعرض للعميل وبيتبعت في place_order
+  /// كـp_quoted_total، فمفيش فرق بين اللي شافه واللي اتحسب.
+  Future<Map<String, dynamic>> quoteOrder({
+    required String storeId,
+    required List<Map<String, dynamic>> items,
+    double? lat,
+    double? lng,
+  }) async {
+    final data = await _send('POST', '/rest/v1/rpc/quote_order',
+        body: {
+          'p_store_id': storeId,
+          'p_items': items,
+          'p_lat': lat,
+          'p_lng': lng,
+        },
+        auth: true);
+    if (data is Map) return data.cast<String, dynamic>();
+    if (data is List && data.isNotEmpty) {
+      return (data.first as Map).cast<String, dynamic>();
+    }
+    throw ApiException('رد غير متوقع من السيرفر', code: 'bad_response');
+  }
+
   Future<Map<String, dynamic>> placeOrder({
     required String storeId,
     required String address,
@@ -699,6 +739,7 @@ class Api {
     double? lat,
     double? lng,
     num? quotedFee,
+    num? quotedTotal,
     String? coupon,
     String? requestId,
     String? phone,
@@ -712,6 +753,7 @@ class Api {
           'p_lat': lat,
           'p_lng': lng,
           'p_quoted_fee': quotedFee,
+          'p_quoted_total': quotedTotal,
           'p_coupon': (coupon == null || coupon.trim().isEmpty)
               ? null
               : coupon.trim(),

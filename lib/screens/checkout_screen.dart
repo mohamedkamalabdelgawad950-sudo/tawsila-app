@@ -8,6 +8,7 @@ import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
+import '../first_order.dart';
 import '../auth_verify.dart';
 import '../theme.dart';
 import 'verify_email_screen.dart';
@@ -64,6 +65,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _couponBusy = false;
   String _quoteSource = '';
   bool _locating = false;
+
+  /// عرض أول طلب من السيرفر، والخصم والإجمالي اللي السيرفر حسبهم بالسلة دي.
+  /// الأرقام دي هي اللي بتتعرض وبتتبعت في الطلب، مش حساب محلي.
+  FirstOrderOffer _offer = FirstOrderOffer.none;
+  double _offerDiscount = 0;
+  double? _quotedTotal;
   String? _locationNote;
 
   /// المسافة بالكيلومتر بين العميل والمتجر، لو الاتنين معروفين.
@@ -87,6 +94,84 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return deliveryFeeForDistance(km).toDouble();
   }
 
+  /// أصناف السلة بالشكل اللي السيرفر مستنيه في quote_order و place_order.
+  List<Map<String, dynamic>> get _itemsPayload => [
+        for (final line in Cart.instance.lines)
+          {
+            if (line.id.isNotEmpty) 'id': line.id,
+            'name': line.name,
+            'qty': line.qty,
+            if (line.variant != null) 'variant': line.variant,
+            if (line.addons.isNotEmpty) 'addons': line.addons,
+            if (line.noteLabel.isNotEmpty) 'note': line.noteLabel,
+          },
+      ];
+
+  /// بنسأل السيرفر عن عرض أول طلب، ولو العميل مستحق بنسعّر السلة على
+  /// السيرفر بـquote_order عشان الخصم يظهر في الإجمالي اللي بيتحسب فعلًا.
+  ///
+  /// لو مش مستحق، أو فيه كوبون متطبق، أو السيرفر رفض، مفيش أي حاجة بتتعرض
+  /// ومفيش إجمالي مقتبس بيتبعت: الطلب بيكمل زي ما كان.
+  Future<void> _loadOffer() async {
+    final cart = Cart.instance;
+    final storeId = cart.storeId;
+    if (storeId == null || storeId.isEmpty) return;
+    if (!Api.instance.isLoggedIn || cart.isEmpty) return;
+    var offer = FirstOrderOffer.none;
+    try {
+      offer = await Api.instance.firstOrderOffer();
+    } catch (_) {
+      offer = FirstOrderOffer.none;
+    }
+    if (!mounted) return;
+    if (!offer.showsFor(
+        subtotal: cart.subtotal, couponApplied: _discount > 0)) {
+      setState(() {
+        _offer = offer;
+        _offerDiscount = 0;
+        _quotedTotal = null;
+      });
+      return;
+    }
+    try {
+      final quote = await Api.instance.quoteOrder(
+        storeId: storeId,
+        items: _itemsPayload,
+        lat: _lat,
+        lng: _lng,
+      );
+      if (!mounted) return;
+      final discount = (quote['discount_amount'] as num?)?.toDouble() ?? 0;
+      setState(() {
+        _offer = offer;
+        _offerDiscount = discount;
+        // بنبعت الإجمالي المقتبس بس لما السيرفر فعلاً خصم حاجة.
+        _quotedTotal =
+            discount > 0 ? (quote['total'] as num?)?.toDouble() : null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _offer = offer;
+        _offerDiscount = 0;
+        _quotedTotal = null;
+      });
+    }
+  }
+
+  /// الفرق بين إجمالي السيرفر والحساب الظاهر: رسوم الخدمة لما بتكون على
+  /// العميل. لو مفيش إجمالي مقتبس أو الفرق صفر، السطر مش بيظهر خالص.
+  double get _serviceFee {
+    final total = _quotedTotal;
+    if (total == null) return 0;
+    final shown = Cart.instance.subtotal +
+        _deliveryFee -
+        _offerDiscount -
+        _discount;
+    final diff = total - shown;
+    return diff > 0.01 ? diff : 0;
+  }
+
   /// بنسأل السيرفر عن سعر التوصيل الحقيقي (أرخص مندوب متاح أو القياسي).
   Future<void> _refreshQuote() async {
     final cart = Cart.instance;
@@ -104,6 +189,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _quoteFee = fee;
         _quoteSource = '${q['source'] ?? ''}';
       });
+      // سعر التوصيل داخل في الإجمالي، فبنسعّر من جديد عشان الرقم اللي
+      // العميل شايفه يفضل هو اللي هيتبعت.
+      await _loadOffer();
     } catch (_) {
       // لو السؤال فشل، بنسيب الحساب المحلي لحد ما يجرب تاني.
     }
@@ -128,6 +216,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.initState();
     _phone.text = Api.instance.profile?.phone ?? '';
     _loadAddress();
+    _loadOffer();
     // بنطلب إذن الموقع أول ما صفحة الطلب تفتح، عشان رسوم التوصيل
     // تتحسب من مكانه الحقيقي من الأول.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -352,6 +441,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _couponError = _couponReason(res);
         }
       });
+      // الكوبون والعرض مبيتراكموش: بنعيد السؤال عشان عرض أول طلب يختفي
+      // والإجمالي المقتبس يتشال.
+      await _loadOffer();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -492,20 +584,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         storeId: cart.storeId!,
         address: address,
         paymentMethod: 'cash',
-        items: [
-          for (final line in cart.lines)
-            {
-              if (line.id.isNotEmpty) 'id': line.id,
-              'name': line.name,
-              'qty': line.qty,
-              if (line.variant != null) 'variant': line.variant,
-              if (line.addons.isNotEmpty) 'addons': line.addons,
-              if (line.noteLabel.isNotEmpty) 'note': line.noteLabel,
-            },
-        ],
+        items: _itemsPayload,
         lat: _lat,
         lng: _lng,
         quotedFee: _quoteFee,
+        quotedTotal: _quotedTotal,
         coupon: _discount > 0 ? _couponApplied : null,
         requestId: _requestId,
         phone: orderPhone,
@@ -582,6 +665,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               : 'سعر التوصيل بقى ${money(newFee)} ج.م. '
                     'راجع الإجمالي، ولو موافق اضغط تأكيد الطلب تاني.';
         });
+        return;
+      }
+      final ti = msg.indexOf('total_changed:');
+      if (ti >= 0) {
+        final raw = msg.substring(ti + 'total_changed:'.length);
+        final numText = RegExp(r'[0-9.]+').firstMatch(raw)?.group(0) ?? '';
+        final newTotal = double.tryParse(numText);
+        setState(() {
+          _busy = false;
+          _error = newTotal == null
+              ? 'الإجمالي اتغير. راجع الطلب وجرب تاني.'
+              : 'الإجمالي بقى ${money(newTotal)} ج.م. راجع الرقم، ولو موافق '
+                  'اضغط تأكيد الطلب تاني.';
+        });
+        // بنعيد تسعير السلة من السيرفر عشان اللي يظهر تاني هو الصح.
+        await _loadOffer();
         return;
       }
       setState(() {
@@ -669,6 +768,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
+                  if (_offerCard(cart) != null) ...[
+                    const SizedBox(height: 12),
+                    _offerCard(cart)!,
+                  ],
                   const SizedBox(height: 14),
                   if (Addresses.instance.count > 0) _savedAddressPicker(),
                   _label('عنوان التوصيل'),
@@ -1052,10 +1155,60 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               'خصم الكوبون ($_couponApplied)',
               '-${money(_discount)} ج.م',
             ),
+          if (_offerDiscount > 0)
+            _sumRow('خصم أول طلب', '-${money(_offerDiscount)} ج.م'),
+          if (_serviceFee > 0)
+            _sumRow('رسوم الخدمة', '${money(_serviceFee)} ج.م'),
           _sumRow(
             'الإجمالي',
-            '${money(cart.subtotal + _deliveryFee - _discount)} ج.م',
+            '${money(_quotedTotal ?? (cart.subtotal + _deliveryFee - _discount))} ج.م',
             bold: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// كارت عرض أول طلب: النص من السيرفر زي ما هو. لو العميل مش مستحق،
+  /// أو فيه كوبون متطبق، بيرجع null فمفيش أي حاجة بتتعرض.
+  Widget? _offerCard(Cart cart) {
+    if (!_offer.showsFor(
+        subtotal: cart.subtotal, couponApplied: _discount > 0)) {
+      return null;
+    }
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(AppRadius.inner),
+        border: Border.all(color: const Color(0xFFFFD3B0)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.local_offer_outlined,
+              size: 18, color: AppColors.primaryInk),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _offer.label,
+                  style: const TextStyle(
+                      fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+                if (_offerDiscount > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'هيتخصم ${money(_offerDiscount)} ج.م من الطلب ده.',
+                      style: const TextStyle(
+                          fontSize: 12, color: AppColors.primaryInk),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
