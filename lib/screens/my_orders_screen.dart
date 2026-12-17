@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../maps.dart';
 import '../models/order_item.dart';
+import '../models/rated_orders.dart';
 import '../theme.dart';
 import 'widgets/rate_store_dialog.dart';
 import 'widgets/reorder_button.dart';
@@ -301,6 +302,15 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
   late Map<String, dynamic> _order = widget.order;
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // تقييم المندوب محفوظ على الجهاز، فبنحمّله قبل ما نقرر نعرض الزرار.
+    RatedOrders.drivers.ensureLoaded().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
   String get _status => '${_order['status'] ?? ''}';
 
   List<Map<String, dynamic>> get _steps {
@@ -416,6 +426,27 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
       onSubmit: (stars, comment) =>
           Api.instance.rateOrder('${_order['id']}', stars, comment),
     );
+  }
+
+  /// الطلب متسلّم وفيه مندوب، والعميل لسه مقيّمهوش.
+  bool get _canRateDriver {
+    if (_status != 'done') return false;
+    if ('${_order['driver_id'] ?? ''}'.isEmpty) return false;
+    return !RatedOrders.drivers.contains('${_order['id'] ?? ''}');
+  }
+
+  Future<void> _rateDriver() async {
+    final stars = await showRateStoreDialog(
+      context,
+      storeName: 'المندوب',
+      orderNumber: '${_order['order_number'] ?? ''}',
+      title: 'إيه رأيك في المندوب؟',
+      subtitle: 'طلب #${_order['order_number'] ?? ''} وصل. '
+          'تقييمك بيساعدنا نبعت أحسن مندوبين.',
+      onSubmit: (stars, comment) =>
+          Api.instance.rateDriver('${_order['id']}', stars, comment),
+    );
+    if (stars != null && mounted) setState(() {});
   }
 
   @override
@@ -601,6 +632,14 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
               icon: const Icon(Icons.star_border),
               label: const Text('قيّم المتجر'),
             ),
+          if (_canRateDriver) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _rateDriver,
+              icon: const Icon(Icons.delivery_dining),
+              label: const Text('قيّم المندوب'),
+            ),
+          ],
         ],
       ),
     ));

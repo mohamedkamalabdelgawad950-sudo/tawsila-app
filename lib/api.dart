@@ -807,10 +807,30 @@ class Api {
     await RatedOrders.instance.add(orderId);
   }
 
+  /// تقييم المندوب بعد التسليم. السيرفر بيرفض لو الطلب مش متسلّم، أو ملوش
+  /// مندوب، أو اتقيّم قبل كده. التقييم التاني مش خطأ: معناه إنه وصل قبل كده.
+  Future<void> rateDriver(String orderId, int stars, String? comment) async {
+    try {
+      await _send('POST', '/rest/v1/rpc/rate_driver', auth: true, body: {
+        'p_order_id': orderId,
+        'p_stars': stars,
+        'p_comment': comment,
+      });
+    } on ApiException catch (e) {
+      if (e.code == 'already_rated' ||
+          e.message.toLowerCase().contains('already_rated')) {
+        await RatedOrders.drivers.add(orderId);
+        return;
+      }
+      rethrow;
+    }
+    await RatedOrders.drivers.add(orderId);
+  }
+
   static const String _ordersSelect =
       'id,order_number,store_id,store_name,total,delivery_fee,'
       'status,created_at,taken_at,items,address,customer_lat,customer_lng,'
-      'order_events(status,happened_at)';
+      'driver_id,order_events(status,happened_at)';
 
   /// طلبات العميل من الأحدث للأقدم، ومعاها خطوات كل طلب.
   ///

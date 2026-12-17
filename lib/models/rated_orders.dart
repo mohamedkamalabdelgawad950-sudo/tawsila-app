@@ -6,10 +6,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// حتى لو التطبيق اتقفل واتفتح من جديد. السيرفر برضه بيرفض التقييم التاني،
 /// فده مجرد توفير لسؤال مش محتاجينه.
 class RatedOrders {
-  RatedOrders._();
-  static final RatedOrders instance = RatedOrders._();
+  RatedOrders._(this._key);
 
-  static const String _key = 'rated_order_ids_v1';
+  /// تقييم المتجر.
+  static final RatedOrders instance = RatedOrders._('rated_order_ids_v1');
+
+  /// تقييم المندوب منفصل: العميل ممكن يقيّم المتجر ويسيب المندوب، والعكس.
+  static final RatedOrders drivers =
+      RatedOrders._('rated_driver_order_ids_v1');
+
+  final String _key;
 
   /// آخر 200 تقييم بس؛ الأقدم مش محتاجينه ومش عايزين المفتاح يكبر.
   static const int _keep = 200;
