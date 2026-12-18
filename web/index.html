@@ -18,7 +18,57 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="توصيلة — اطلب من أشهر المتاجر">
+  <meta name="theme-color" content="#FF6B00">
+
+  <!--
+    شاشة البداية: بترسم من غير أي ملف برّه (خط النظام، مفيش صور)، فبتظهر
+    مع أول بايت من index.html بدل شاشة بيضا لحد ما فلاتر يحمّل ويشتغل.
+    بتتشال أول ما فلاتر يرسم أول فريم، ولو فلاتر ما اشتغلش خالص بتتحول
+    لرسالة صادقة وزرار تحديث.
+  -->
+  <style>
+    html, body { margin: 0; padding: 0; background: #FF6B00; }
+    #tawsila-splash {
+      position: fixed; inset: 0; z-index: 2147483000;
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 14px;
+      background: #FF6B00; color: #FFFFFF;
+      font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", "Arial", sans-serif;
+      text-align: center; padding: 24px; box-sizing: border-box;
+      transition: opacity .18s ease-out;
+    }
+    #tawsila-splash.ts-out { opacity: 0; }
+    #tawsila-splash .ts-mark {
+      font-size: 34px; font-weight: 700; letter-spacing: 0;
+    }
+    #tawsila-splash .ts-sub {
+      font-size: 14px; opacity: .9;
+    }
+    #tawsila-splash .ts-line {
+      font-size: 15px; font-weight: 600; line-height: 1.6; max-width: 300px;
+    }
+    #tawsila-splash .ts-dots { display: flex; gap: 7px; margin-top: 2px; }
+    #tawsila-splash .ts-dots span {
+      width: 9px; height: 9px; border-radius: 50%; background: #FFFFFF;
+      opacity: .35; animation: ts-pulse 1.05s infinite ease-in-out;
+    }
+    #tawsila-splash .ts-dots span:nth-child(2) { animation-delay: .15s; }
+    #tawsila-splash .ts-dots span:nth-child(3) { animation-delay: .3s; }
+    @keyframes ts-pulse {
+      0%, 80%, 100% { opacity: .28; transform: scale(.85); }
+      40% { opacity: 1; transform: scale(1); }
+    }
+    #tawsila-splash .ts-retry {
+      display: none; margin-top: 6px; padding: 10px 22px;
+      border: 2px solid #FFFFFF; border-radius: 999px; background: transparent;
+      color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 700;
+      cursor: pointer;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #tawsila-splash .ts-dots span { animation: none; opacity: .7; }
+    }
+  </style>
 
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
@@ -90,15 +140,25 @@
   </script>
 </head>
 <body>
+  <!-- شاشة البداية، بتتشال أول ما فلاتر يرسم أول فريم. -->
+  <div id="tawsila-splash" dir="rtl" role="status" aria-live="polite">
+    <div class="ts-mark">توصيلة</div>
+    <div class="ts-sub">اطلب من أشهر المتاجر</div>
+    <div class="ts-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="ts-line" id="tawsila-splash-line">بيحمّل…</div>
+    <button class="ts-retry" id="tawsila-splash-retry" type="button">حدّث الصفحة</button>
+  </div>
+
   <!--
     ملاحظة مهمة: مفيش أي سكربت خارجي بيتحمّل بشكل بيوقف الصفحة.
     كل سكربت من برّه (فايربيز، جوجل) بيتحمّل وقت الحاجة وبشكل غير معطّل،
     عشان أي تعطيل في الشبكة ما يسيبش العميل قصاد شاشة بيضا.
   -->
 
-  <!-- سكربتات فايربيز: async، وبنستناها في الدوال اللي محتاجاها. -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" async></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" async></script>
+  <!--
+    سكربتات فايربيز: مش بتتحمّل مع الصفحة. بتتحمّل أول مرة حد يحتاجها
+    (دخول بجوجل أو تجديد جلسة)، عشان ما تزاحمش ملف التطبيق على النت البطيء.
+  -->
   <script>
     var TAWSILA_FIREBASE_CONFIG = {
       apiKey: 'AIzaSyBC2-P18MTM9N1UkOb2IGNOEasKEi_2-TY',
@@ -133,10 +193,44 @@
       });
     }
 
+    // بتحمّل سكربتات فايربيز مرة واحدة، وقت الحاجة بس. لو فشلت مرة،
+    // بنسمح بمحاولة تانية بعدين بدل ما نفضل فاشلين للأبد.
+    var _fbLoading = null;
+    function tawsilaLoadFirebase() {
+      if (window.firebase && firebase.auth) return Promise.resolve();
+      if (_fbLoading) return _fbLoading;
+      function inject(src) {
+        return new Promise(function (resolve, reject) {
+          var s = document.createElement('script');
+          s.src = src;
+          s.async = true;
+          s.onload = function () { resolve(); };
+          s.onerror = function () { reject(new Error('firebase_sdk_load_failed')); };
+          document.head.appendChild(s);
+        });
+      }
+      _fbLoading = inject('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js')
+        .then(function () {
+          return inject('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js');
+        })
+        .then(function () {
+          if (!(window.firebase && firebase.auth)) {
+            throw new Error('firebase_sdk_missing');
+          }
+        })
+        .catch(function (e) {
+          _fbLoading = null;
+          throw e;
+        });
+      return _fbLoading;
+    }
+
     function tawsilaWaitForFirebase(ms) {
-      return _tawsilaWaitFor(function () {
-        return window.firebase && firebase.auth ? firebase : null;
-      }, ms).catch(function () {
+      return tawsilaLoadFirebase().then(function () {
+        return _tawsilaWaitFor(function () {
+          return window.firebase && firebase.auth ? firebase : null;
+        }, ms);
+      }).catch(function () {
         throw new Error('firebase_sdk_missing');
       });
     }
@@ -284,6 +378,58 @@
       }
       return await user.getIdToken(true);
     };
+  </script>
+  <script>
+    (function () {
+      var splash = document.getElementById('tawsila-splash');
+      if (!splash) return;
+      var line = document.getElementById('tawsila-splash-line');
+      var retry = document.getElementById('tawsila-splash-retry');
+      var gone = false;
+      var poll = null;
+
+      function remove() {
+        if (gone) return;
+        gone = true;
+        if (poll) clearInterval(poll);
+        splash.className += ' ts-out';
+        // بعد الشفافية بنشيله من الصفحة خالص، عشان ما يوقفش أي دوسة.
+        setTimeout(function () {
+          if (splash.parentNode) splash.parentNode.removeChild(splash);
+        }, 220);
+      }
+
+      // فلاتر بيبعت الحدث ده بعد أول فريم حقيقي.
+      window.addEventListener('flutter-first-frame', function () {
+        window.__tawsilaFirstFrame = Date.now();
+        remove();
+      });
+
+      // لو الحدث مش موجود في نسخة المحرّك، بنشوف الكانفس بتاع المشهد:
+      // وجوده معناه إن المحرّك شغال، فبنستنى لحظة ونشيل الشاشة.
+      poll = setInterval(function () {
+        if (gone) return;
+        var canvas = document.querySelector(
+          'flt-scene-host canvas, flutter-view canvas, flt-glass-pane canvas');
+        if (canvas) {
+          setTimeout(remove, 900);
+        }
+      }, 350);
+
+      // لو فلاتر ما اشتغلش خالص، بنقول الحقيقة بدل شاشة بتلف للأبد.
+      setTimeout(function () {
+        if (gone) return;
+        if (line) {
+          line.textContent =
+            'التطبيق بياخد وقت أطول من المعتاد. اتأكد من النت، أو حدّث الصفحة.';
+        }
+        if (retry) retry.style.display = 'inline-block';
+      }, 20000);
+
+      if (retry) {
+        retry.addEventListener('click', function () { location.reload(); });
+      }
+    })();
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
