@@ -6,12 +6,25 @@ DateTime _at(int day, int hour, int minute) =>
 
 void main() {
   group('شرائح وقت التوصيل', () {
-    test('من غير وقت تحضير: مفيش شرائح', () {
+    test('من غير وقت تحضير: بنستخدم الافتراضي ٤٥ دقيقة', () {
+      expect(defaultPrepMinutes, 45);
       final slots = deliverySlots(
         now: _at(0, 10, 0),
         deliveryMinMinutes: null,
         openTime: '09:00:00',
         closeTime: '23:00:00',
+      );
+      expect(slots, isNotEmpty);
+      // 10:00 + 45 = 10:45، مرفوعة لأقرب ربع ساعة = 10:45
+      expect(slots.first, _at(0, 10, 45));
+    });
+
+    test('الافتراضي مش بيشتغل من غير مواعيد المتجر', () {
+      final slots = deliverySlots(
+        now: _at(0, 10, 0),
+        deliveryMinMinutes: null,
+        openTime: null,
+        closeTime: null,
       );
       expect(slots, isEmpty);
     });
