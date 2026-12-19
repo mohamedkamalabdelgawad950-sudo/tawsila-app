@@ -6,6 +6,13 @@ const int scheduleGranularityMinutes = 15;
 /// أقصى حد نقدر نجدول له: يومين قدام.
 const int scheduleHorizonDays = 2;
 
+/// وقت التحضير الافتراضي لما المتجر ما حددش `delivery_min_minutes`.
+///
+/// ده **افتراضي في التطبيق**، مش داتا من المتجر ومش مكتوب في الداتابيز:
+/// المتجر اللي مالوش وقت محدد بنحسبله ٤٥ دقيقة عشان العميل يقدر يختار
+/// وقت. لو الرقم ده اتغير، بيتغير من هنا وبس.
+const int defaultPrepMinutes = 45;
+
 /// يوم من أيام الجدولة، ومعاه شرائحه.
 class SlotDay {
   final DateTime day;
@@ -17,12 +24,14 @@ class SlotDay {
 /// شرائح وقت التوصيل المتاحة لمتجر واحد.
 ///
 /// كل حاجة هنا من الداتا اللي عندنا، مفيش اختراع:
-/// - أول وقت ممكن = دلوقتي + `delivery_min_minutes`، مرفوع لأقرب ربع ساعة.
+/// - أول وقت ممكن = دلوقتي + `delivery_min_minutes`، ومرفوع لأقرب ربع ساعة.
+///   لو المتجر مالوش وقت محدد، بنستخدم [defaultPrepMinutes] (افتراضي
+///   في التطبيق، مش داتا المتجر).
 /// - آخر وقت = دلوقتي + يومين.
 /// - الشريحة لازم تكون جوه مواعيد المتجر، وبنفس قاعدة `store_in_hours`
 ///   اللي على السيرفر (نفس الدالة اللي الفلتر بيستخدمها).
-/// - من غير `delivery_min_minutes` أو من غير مواعيد: مفيش شرائح خالص،
-///   والشاشة بتعرض «دلوقتي» بس. مفيش مواعيد افتراضية بنخترعها.
+/// - من غير مواعيد فتح: مفيش شرائح خالص، والشاشة بتعرض «دلوقتي» بس.
+///   مفيش مواعيد افتراضية بنخترعها، الافتراضي الوحيد هو وقت التحضير.
 List<DateTime> deliverySlots({
   required DateTime now,
   int? deliveryMinMinutes,
@@ -31,14 +40,17 @@ List<DateTime> deliverySlots({
   int granularityMinutes = scheduleGranularityMinutes,
   int horizonDays = scheduleHorizonDays,
 }) {
-  if (deliveryMinMinutes == null || deliveryMinMinutes < 0) return const [];
   if (minutesOfDayOf(openTime) == null || minutesOfDayOf(closeTime) == null) {
     return const [];
   }
+  // وقت التحضير: داتا المتجر لو موجودة، وإلا الافتراضي اللي فوق.
+  final prep = (deliveryMinMinutes == null || deliveryMinMinutes < 0)
+      ? defaultPrepMinutes
+      : deliveryMinMinutes;
   final step = granularityMinutes <= 0
       ? scheduleGranularityMinutes
       : granularityMinutes;
-  final earliest = now.add(Duration(minutes: deliveryMinMinutes));
+  final earliest = now.add(Duration(minutes: prep));
 
   // بنرفع لأقرب ربع ساعة جاي، عشان الشرائح تبقى على :00 و :15 و :30 و :45.
   var first = DateTime(earliest.year, earliest.month, earliest.day,
