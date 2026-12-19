@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
 import '../first_order.dart';
+import '../schedule.dart';
 import '../auth_verify.dart';
 import '../theme.dart';
 import 'verify_email_screen.dart';
@@ -71,6 +72,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   FirstOrderOffer _offer = FirstOrderOffer.none;
   double _offerDiscount = 0;
   double? _quotedTotal;
+
+  /// وقت التوصيل اللي العميل اختاره. null معناها «دلوقتي».
+  DateTime? _requestedFor;
+
+  /// شرائح الوقت المتاحة من مواعيد المتجر ووقت التحضير. فاضية معناها
+  /// إن مفيش داتا كفاية، وساعتها بنعرض «دلوقتي» بس.
+  List<DateTime> _slots = const [];
   String? _locationNote;
 
   /// المسافة بالكيلومتر بين العميل والمتجر، لو الاتنين معروفين.
@@ -106,6 +114,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             if (line.noteLabel.isNotEmpty) 'note': line.noteLabel,
           },
       ];
+
+  /// شرائح وقت التوصيل من بيانات المتجر: وقت التحضير ومواعيد الفتح.
+  /// مبنخترعش مواعيد: لو المتجر مالوش مواعيد أو مالوش وقت تحضير، القائمة
+  /// بتفضل فاضية والشاشة بتعرض «دلوقتي» بس.
+  Future<void> _loadSchedule() async {
+    final storeId = Cart.instance.storeId;
+    if (storeId == null || storeId.isEmpty) return;
+    final row = await Api.instance.storeSchedule(storeId);
+    if (!mounted || row == null) return;
+    final autoHours = row['auto_hours'] == true;
+    setState(() {
+      _slots = deliverySlots(
+        now: DateTime.now(),
+        deliveryMinMinutes: (row['delivery_min_minutes'] as num?)?.toInt(),
+        // المواعيد بتحكم بس لما المتجر مفعّل المواعيد التلقائية، زي السيرفر.
+        openTime: autoHours ? row['open_time'] as String? : null,
+        closeTime: autoHours ? row['close_time'] as String? : null,
+      );
+      if (_requestedFor != null && !_slots.contains(_requestedFor)) {
+        _requestedFor = null;
+      }
+    });
+  }
 
   /// بنسأل السيرفر عن عرض أول طلب، ولو العميل مستحق بنسعّر السلة على
   /// السيرفر بـquote_order عشان الخصم يظهر في الإجمالي اللي بيتحسب فعلًا.
@@ -217,6 +248,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _phone.text = Api.instance.profile?.phone ?? '';
     _loadAddress();
     _loadOffer();
+    _loadSchedule();
     // بنطلب إذن الموقع أول ما صفحة الطلب تفتح، عشان رسوم التوصيل
     // تتحسب من مكانه الحقيقي من الأول.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -589,6 +621,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         lng: _lng,
         quotedFee: _quoteFee,
         quotedTotal: _quotedTotal,
+        requestedFor: _requestedFor,
         coupon: _discount > 0 ? _couponApplied : null,
         requestId: _requestId,
         phone: orderPhone,
@@ -799,6 +832,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   _locationCard(),
                   _label('طريقة الدفع'),
                   _paymentOption(),
+                  const SizedBox(height: 18),
+                  _label('وقت التوصيل'),
+                  _deliveryTimeCard(),
                   const SizedBox(height: 18),
                   _label('كود الخصم'),
                   _couponCard(),
@@ -1213,6 +1249,173 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ],
       ),
     );
+  }
+
+  /// اختيار وقت التوصيل: «دلوقتي» (الافتراضي) أو وقت لاحق من شرائح
+  /// المتجر. لو مفيش شرائح، بيظهر «دلوقتي» بس ومفيش اختيار تاني.
+  Widget _deliveryTimeCard() {
+    final now = DateTime.now();
+    final hasSlots = _slots.isNotEmpty;
+    final chosen = _requestedFor;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: const Color(0xFFE6E6E6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.schedule, size: 18, color: AppColors.primaryInk),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  chosen == null
+                      ? 'التوصيل في أقرب وقت ممكن'
+                      : 'التوصيل ${requestedForLabel(chosen, now: now)}',
+                  style: const TextStyle(
+                      fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          if (hasSlots) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                _timeChip(
+                  label: 'دلوقتي',
+                  selected: chosen == null,
+                  onTap: () => setState(() => _requestedFor = null),
+                ),
+                const SizedBox(width: 8),
+                _timeChip(
+                  label: chosen == null ? 'اختار وقت' : 'تغيير الوقت',
+                  selected: chosen != null,
+                  onTap: _pickDeliveryTime,
+                ),
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: 4),
+            const Text(
+              'المتجر لسه محددش مواعيده، فبنسلّم في أقرب وقت ممكن.',
+              style: TextStyle(fontSize: 11.5, color: Colors.grey),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _timeChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primarySoft : Colors.white,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(
+              color: selected ? AppColors.primaryInk : const Color(0xFFE6E6E6),
+              width: selected ? 1.4 : 1,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: selected ? AppColors.primaryInk : Colors.black54,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// نافذة اختيار الوقت: يوم بيوم، وكل يوم شرائحه.
+  Future<void> _pickDeliveryTime() async {
+    if (_slots.isEmpty) return;
+    final now = DateTime.now();
+    final days = groupSlotsByDay(_slots);
+    final picked = await showModalBottomSheet<DateTime>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => Theme(
+        data: buildAppTheme(),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('اختار وقت التوصيل', style: AppText.sectionTitle),
+                const SizedBox(height: 4),
+                const Text(
+                  'المواعيد المتاحة حسب مواعيد المتجر ووقت التحضير.',
+                  style: AppText.caption,
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final day in days) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6, bottom: 8),
+                          child: Text(
+                            slotDayLabel(day.day, now),
+                            style: const TextStyle(
+                                fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final slot in day.slots)
+                              OutlinedButton(
+                                onPressed: () => Navigator.pop(ctx, slot),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.primaryInk,
+                                  side: const BorderSide(
+                                      color: Color(0xFFE6E6E6)),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 8),
+                                ),
+                                child: Text(slotTimeLabel(slot),
+                                    style: const TextStyle(fontSize: 13)),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _requestedFor = picked);
   }
 
   Widget _couponCard() {

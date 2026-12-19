@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../maps.dart';
 import '../models/driver_track.dart';
+import '../schedule.dart';
 import '../models/order_item.dart';
 import '../models/rated_orders.dart';
 import '../theme.dart';
@@ -30,6 +31,15 @@ const _stepLabels = <String, String>{
   'done': 'اتسلّم',
   'cancelled': 'اتلغى',
 };
+
+/// الوقت اللي العميل طلبه، جاهز للعرض. فاضي لو الطلب «دلوقتي».
+String _requestedLabel(Map<String, dynamic> order) {
+  final raw = order['requested_for'];
+  if (raw is! String || raw.isEmpty) return '';
+  final dt = DateTime.tryParse(raw);
+  if (dt == null) return '';
+  return requestedForLabel(dt.toLocal());
+}
 
 String _timeLabel(String? iso) {
   final dt = DateTime.tryParse(iso ?? '');
@@ -219,7 +229,8 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                   leading: const Icon(Icons.receipt_long, color: AppColors.primaryInk),
                   title: Text('${order['store_name'] ?? ''}'),
                   subtitle: Text(
-                    '#${order['order_number'] ?? ''} · ${_timeLabel(order['created_at'] as String?)}',
+                    '#${order['order_number'] ?? ''} · ${_timeLabel(order['created_at'] as String?)}'
+                    '${_requestedLabel(order).isEmpty ? '' : ' · مجدول ${_requestedLabel(order)}'}',
                     style: AppText.caption,
                   ),
                   trailing: Column(
@@ -570,6 +581,21 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
                 const SizedBox(height: AppSpace.x2),
                 Text('الإجمالي ${_order['total'] ?? 0} ج.م',
                     style: AppText.bodyMuted),
+                if (_requestedLabel(_order).isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.x2),
+                  Row(
+                    children: [
+                      const Icon(Icons.schedule,
+                          size: 15, color: AppColors.primaryInk),
+                      const SizedBox(width: 6),
+                      Text(
+                        'التوصيل المطلوب: ${_requestedLabel(_order)}',
+                        style: AppText.body.copyWith(
+                            fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

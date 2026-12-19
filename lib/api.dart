@@ -707,6 +707,25 @@ class Api {
     return FirstOrderOffer.none;
   }
 
+  /// مواعيد المتجر ووقت التحضير، عشان شاشة الطلب تبني شرائح الوقت.
+  /// بترجع null لو المتجر مش موجود أو الطلب فشل.
+  Future<Map<String, dynamic>?> storeSchedule(String storeId) async {
+    if (storeId.isEmpty) return null;
+    try {
+      final data = await _send('GET', '/rest/v1/stores', auth: true, query: {
+        'select': 'delivery_min_minutes,open_time,close_time,auto_hours',
+        'id': 'eq.$storeId',
+        'limit': '1',
+      });
+      if (data is List && data.isNotEmpty && data.first is Map) {
+        return Map<String, dynamic>.from(data.first as Map);
+      }
+    } catch (_) {
+      // مش مشكلة: الشاشة بتعرض «دلوقتي» بس.
+    }
+    return null;
+  }
+
   /// تسعير السلة على السيرفر بالعرض (من غير كوبون). بيرجّع الخصم والإجمالي
   /// النهائي، والإجمالي ده هو اللي بيتعرض للعميل وبيتبعت في place_order
   /// كـp_quoted_total، فمفيش فرق بين اللي شافه واللي اتحسب.
@@ -740,6 +759,7 @@ class Api {
     double? lng,
     num? quotedFee,
     num? quotedTotal,
+    DateTime? requestedFor,
     String? coupon,
     String? requestId,
     String? phone,
@@ -754,6 +774,7 @@ class Api {
           'p_lng': lng,
           'p_quoted_fee': quotedFee,
           'p_quoted_total': quotedTotal,
+          'p_requested_for': requestedFor?.toUtc().toIso8601String(),
           'p_coupon': (coupon == null || coupon.trim().isEmpty)
               ? null
               : coupon.trim(),
@@ -887,7 +908,7 @@ class Api {
   static const String _ordersSelect =
       'id,order_number,store_id,store_name,total,delivery_fee,'
       'status,created_at,taken_at,items,address,customer_lat,customer_lng,'
-      'driver_id,driver_lat,driver_lng,driver_seen_at,'
+      'driver_id,driver_lat,driver_lng,driver_seen_at,requested_for,'
       'order_events(status,happened_at)';
 
   /// طلبات العميل من الأحدث للأقدم، ومعاها خطوات كل طلب.
